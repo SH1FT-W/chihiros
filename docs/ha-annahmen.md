@@ -27,6 +27,7 @@ Worauf sich dieses Repo bei Home Assistant verlässt. Bei jeder Änderung am Cod
 | Push über einen beliebigen `notify.<dienst>` mit den Feldern `title` und `message`; Optionen listen `hass.services.async_services_for_domain("notify")` | `coordinator.py` `_push`, `config_flow.py` `DoserOptionsFlow` | `tests/test_extras.py::test_set_container_remaining_and_push`, `tests/test_extras.py::test_doser_options_flow` |
 | Dienste finden das Gerät über `device_id` → Device-Registry → `config_entries` → `runtime_data` | `__init__.py` | `tests/test_doser.py::test_services` |
 | Reconfigure-Flow über `_get_reconfigure_entry()` | `config_flow.py` `async_step_reconfigure` | `tests/test_quality.py::test_reconfigure_pump_count` |
+| Reconfigure lädt den Eintrag per `async_update_reload_and_abort` neu; das geht ohne Warnung, solange der Eintrag keinen Update-Listener hat (seit HA 2026.12 warnt HA sonst „should use it for scheduling a reload“). Optionen (Push) liest der Code live aus `entry.options`, daher kein Listener | `config_flow.py` `async_step_reconfigure`, `__init__.py` `async_setup_entry` | `tests/test_quality.py::test_reconfigure_pump_count` |
 | Zeitplaner `async_call_later`, `async_track_time_change`, `async_track_time_interval` laufen mit dem eingefrorenen Testzeitgeber (Tests springen per `freezer`) | `coordinator.py` | alle Tests mit `freezer` |
 
 ## Fremde Integrationen
@@ -45,4 +46,4 @@ gh workflow run pruefung.yml   # Job „Tests gegen neueste HA (Frühwarnung)“
 ```
 
 Lokal dasselbe: die Schritte dieses Jobs aus `.github/workflows/pruefung.yml` in einem eigenen venv
-(zuletzt am 20.11.2026 gegen HA 2026.11.2 grün, nur Warnungen aus aiohttp/backoff).
+(zuletzt am 03.12.2026 gegen HA 2026.12.0 grün, nur Warnungen aus aiohttp/backoff).
