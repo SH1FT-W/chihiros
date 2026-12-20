@@ -235,6 +235,9 @@
     "no_device": {
       "message": "Das gewählte Gerät ist kein Chihiros-Gerät."
     },
+    "not_loaded": {
+      "message": "{name} ist gerade nicht geladen (deaktiviert oder Einrichtung fehlgeschlagen). Unter Einstellungen > Geräte & Dienste prüfen."
+    },
     "no_capacity": {
       "message": "Erst die Behältergröße von Pumpe {pump} eintragen."
     },

@@ -21,7 +21,7 @@ from homeassistant.components.light import (
     LightEntityFeature,
 )
 from homeassistant.core import HomeAssistant
-from homeassistant.exceptions import HomeAssistantError
+from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from . import ChihirosConfigEntry
@@ -135,7 +135,7 @@ class ChihirosLightEntity(ChihirosEntity, LightEntity):
         """Dienst chihiros.set_channels: Kanäle in %, fehlende bleiben."""
         names = self.device.model.channel_names
         if unknown := set(channels) - set(names):
-            raise HomeAssistantError(
+            raise ServiceValidationError(
                 translation_domain=DOMAIN,
                 translation_key="unknown_channel",
                 translation_placeholders={"channel": ", ".join(sorted(unknown)), "channels": ", ".join(names)},

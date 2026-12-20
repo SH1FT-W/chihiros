@@ -7,7 +7,7 @@ from datetime import timedelta
 from homeassistant.config_entries import SOURCE_BLUETOOTH
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
-from homeassistant.exceptions import HomeAssistantError
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import device_registry as dr, entity_registry as er
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry, async_fire_time_changed
@@ -92,14 +92,14 @@ async def test_a2_white_brightness(hass: HomeAssistant, devices: FakeDevices):
     await call(hass, "light", "turn_on", {"entity_id": "light.dyna2n0011"})
     assert channel_frames(devices, name) == {0: 50}
 
-    with pytest.raises(HomeAssistantError):
+    with pytest.raises(ServiceValidationError):
         await call(hass, DOMAIN, "set_channels", {"entity_id": "light.dyna2n0011", "red": 10})
     await call(hass, DOMAIN, "set_channels", {"entity_id": "light.dyna2n0011", "white": 30})
     assert channel_frames(devices, name) == {0: 30}
 
     # Lite controller: no weekdays, only one setting for every day
     week = {"sunrise": "09:00", "sunset": "19:00", "white": 60}
-    with pytest.raises(HomeAssistantError):
+    with pytest.raises(ServiceValidationError):
         await call(
             hass,
             DOMAIN,

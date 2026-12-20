@@ -7,7 +7,7 @@ from datetime import timedelta
 from homeassistant.config_entries import SOURCE_BLUETOOTH, SOURCE_USER
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
-from homeassistant.exceptions import HomeAssistantError
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import device_registry as dr
 import pytest
 from pytest_homeassistant_custom_component.common import async_fire_time_changed
@@ -82,10 +82,21 @@ async def test_services(hass: HomeAssistant, doser, devices: FakeDevices):
     await hass.services.async_call(DOMAIN, "clear_dosing_program", {"device_id": dev, "pump": 1}, blocking=True)
     await hass.services.async_call(DOMAIN, "reset_pump_totals", {"device_id": dev, "pump": 1}, blocking=True)
     assert hass.states.get(f"sensor.{P}_pumpe_1_gesamt_per_ha").state == "0.0"
-    with pytest.raises(HomeAssistantError):
+    # wrong input is a validation error (no stack trace in the log), not a failure of the device
+    with pytest.raises(ServiceValidationError):
         await hass.services.async_call(DOMAIN, "dose", {"device_id": dev, "pump": 6}, blocking=True)
-    with pytest.raises(HomeAssistantError):
+    with pytest.raises(ServiceValidationError):
         await hass.services.async_call(DOMAIN, "dose", {"device_id": "gibtsnicht", "pump": 1}, blocking=True)
+
+
+async def test_service_on_unloaded_pump(hass: HomeAssistant, doser):
+    """A pump whose entry is not loaded is named as such, not as "not a Chihiros dosing pump"."""
+    dev = device_id(hass)
+    entry = next(e for e in hass.config_entries.async_entries(DOMAIN) if e.data["address"] == DOSER_ADDR)
+    await hass.config_entries.async_unload(entry.entry_id)
+    with pytest.raises(ServiceValidationError) as err:
+        await hass.services.async_call(DOMAIN, "dose", {"device_id": dev, "pump": 1}, blocking=True)
+    assert err.value.translation_key == "not_loaded"
 
 
 async def test_day_rollover(hass: HomeAssistant, doser, devices: FakeDevices, freezer):
@@ -148,7 +159,7 @@ async def test_send_raw(hass: HomeAssistant, doser, devices: FakeDevices):
     )
     assert resp["sent"][0].startswith("5a0106") and len(resp["received"]) == 2
     assert resp["received"][0].startswith("5b170a")
-    with pytest.raises(HomeAssistantError):
+    with pytest.raises(ServiceValidationError):
         await hass.services.async_call(
             DOMAIN,
             "send_raw",

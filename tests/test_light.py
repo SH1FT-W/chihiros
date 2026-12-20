@@ -6,7 +6,7 @@ from datetime import timedelta
 
 from homeassistant.const import STATE_OFF, STATE_ON, STATE_UNAVAILABLE
 from homeassistant.core import HomeAssistant
-from homeassistant.exceptions import HomeAssistantError
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import entity_registry as er
 import pytest
 from pytest_homeassistant_custom_component.common import async_fire_time_changed
@@ -147,7 +147,7 @@ async def test_auto_mode_and_curve(hass: HomeAssistant, light, devices: FakeDevi
     sched = hass.states.get("sensor.dyncrgpc0ffee123456_tagesablauf")
     assert sched.state == "4" and sched.attributes["points"][1] == {"time": "10:00", "red": 70, "green": 70, "blue": 70}
     await call(hass, "switch", "turn_off", {"entity_id": "switch.dyncrgpc0ffee123456_auto_modus"})
-    with pytest.raises(HomeAssistantError):
+    with pytest.raises(ServiceValidationError):
         await call(hass, DOMAIN, "set_auto_curve", {"entity_id": LIGHT, "points": [{"time": "9:00"}, {"time": "9:00"}]})
 
 

@@ -235,6 +235,9 @@
     "no_device": {
       "message": "The selected device is not a Chihiros device."
     },
+    "not_loaded": {
+      "message": "{name} is not loaded right now (disabled or setup failed). Check it under Settings > Devices & services."
+    },
     "no_capacity": {
       "message": "Set the container size of pump {pump} first."
     },

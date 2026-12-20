@@ -18,7 +18,7 @@ from typing import Any
 from homeassistant.components import bluetooth
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
-from homeassistant.exceptions import HomeAssistantError
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import device_registry as dr, issue_registry as ir
 from homeassistant.helpers.event import async_call_later, async_track_time_change, async_track_time_interval
 from homeassistant.helpers.storage import Store
@@ -524,7 +524,7 @@ class ChihirosLight(ChihirosDevice):
     async def async_set_curve(self, points: list[tuple[int, tuple[int, ...]]], activate: bool) -> None:
         """Tagesablauf in die Lampe schreiben: je Stützpunkt Uhrzeit + alle Kanäle in %."""
         if not 2 <= len(points) <= MAX_CURVE_POINTS or len({t for t, _ in points}) != len(points):
-            raise HomeAssistantError(
+            raise ServiceValidationError(
                 translation_domain=DOMAIN,
                 translation_key="bad_points",
                 translation_placeholders={"max": str(MAX_CURVE_POINTS)},
@@ -592,9 +592,9 @@ class ChihirosLight(ChihirosDevice):
         for item in settings:
             days = set(item.get("weekdays") or protocol.WEEKDAY_BITS)
             if self.lite and days != set(protocol.WEEKDAY_BITS):
-                raise HomeAssistantError(translation_domain=DOMAIN, translation_key="lite_every_day")
+                raise ServiceValidationError(translation_domain=DOMAIN, translation_key="lite_every_day")
             if used & days or item["sunset"] <= item["sunrise"]:
-                raise HomeAssistantError(translation_domain=DOMAIN, translation_key="bad_weekday_schedule")
+                raise ServiceValidationError(translation_domain=DOMAIN, translation_key="bad_weekday_schedule")
             used |= days
         ids = self.link.ids
         frames = [protocol.reset_auto(ids)]
@@ -876,7 +876,7 @@ class ChihirosDoser(ChihirosDevice):
 
     def _check(self, pump: int) -> None:
         if not 1 <= pump <= self.pump_count:
-            raise HomeAssistantError(
+            raise ServiceValidationError(
                 translation_domain=DOMAIN,
                 translation_key="bad_pump",
                 translation_placeholders={"count": str(self.pump_count)},
@@ -954,7 +954,7 @@ class ChihirosDoser(ChihirosDevice):
                 compensate=p.compensate,
             )
         except ValueError as err:
-            raise HomeAssistantError(
+            raise ServiceValidationError(
                 translation_domain=DOMAIN, translation_key="bad_plan", translation_placeholders={"error": str(err)}
             ) from err
         await self.command(frames, wait=1.0)
@@ -1052,7 +1052,7 @@ class ChihirosDoser(ChihirosDevice):
         self._check(pump)
         p = self.pumps[pump - 1]
         if not p.capacity:
-            raise HomeAssistantError(
+            raise ServiceValidationError(
                 translation_domain=DOMAIN, translation_key="no_capacity", translation_placeholders={"pump": str(pump)}
             )
         self.refill(pump)

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Wrong input is reported as such:** a wrong pump channel, an unknown lamp channel, an invalid schedule or dosing program and similar mistakes now count as invalid input. Home Assistant shows the message without writing a stack trace to the log. An action on a device whose entry is disabled or failed to load now says so, instead of claiming the device is not a Chihiros device.
+
 - **Error reasons in English:** when a device cannot be reached or a dosing program does not fit, the reason in the error message and in the `last_error` attribute of "Reachable" was partly German (for example "kein Bluetooth-Proxy sieht das Gerät") and could carry an internal class name. It now reads in plain English, for example "no Bluetooth adapter or proxy sees the device".
 
 ## 26.12.1 – 03.12.2026

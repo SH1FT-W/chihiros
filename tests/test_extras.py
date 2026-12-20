@@ -6,7 +6,7 @@ from datetime import timedelta
 
 from homeassistant.const import STATE_OFF, STATE_ON
 from homeassistant.core import HomeAssistant
-from homeassistant.exceptions import HomeAssistantError
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import device_registry as dr, issue_registry as ir
 import pytest
 from pytest_homeassistant_custom_component.common import async_fire_time_changed
@@ -213,9 +213,9 @@ async def test_plans(hass: HomeAssistant, doser, devices: FakeDevices):
     assert hass.states.get(f"sensor.{P}_pumpe_1_plan").state == "once"
     await call(hass, DOMAIN, "clear_dosing_program", {"device_id": dev, "pump": 1})
     assert hass.states.get(f"sensor.{P}_pumpe_1_plan").state == "none"
-    with pytest.raises(HomeAssistantError):
+    with pytest.raises(ServiceValidationError):
         await call(hass, DOMAIN, "set_dosing_program", {"device_id": dev, "pump": 1, "mode": "spread"})
-    with pytest.raises(HomeAssistantError):
+    with pytest.raises(ServiceValidationError, match="at least one time"):
         await call(hass, DOMAIN, "set_dosing_program", {"device_id": dev, "pump": 1})
 
 
@@ -281,7 +281,7 @@ async def test_set_container_remaining_and_push(hass: HomeAssistant, doser, devi
     await hass.async_block_till_done()
     assert len(pushes) == 2
 
-    with pytest.raises(HomeAssistantError):  # ohne Behältergröße geht es nicht
+    with pytest.raises(ServiceValidationError):  # ohne Behältergröße geht es nicht
         await call(hass, DOMAIN, "set_container_remaining", {"device_id": device_id, "pump": 2, "ml": 10})
 
 

@@ -56,7 +56,7 @@ rules:
   # Silver
   action-exceptions:
     status: done
-    comment: Bluetooth-Fehler und ungültige Eingaben als übersetzte HomeAssistantError.
+    comment: Bluetooth-Fehler als übersetzte HomeAssistantError, ungültige Eingaben als übersetzte ServiceValidationError.
   config-entry-unloading: done
   docs-configuration-parameters:
     status: exempt

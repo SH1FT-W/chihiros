@@ -5,10 +5,10 @@ from __future__ import annotations
 from typing import Any
 
 from homeassistant.components.light import DOMAIN as LIGHT_DOMAIN
-from homeassistant.config_entries import ConfigEntry
+from homeassistant.config_entries import ConfigEntry, ConfigEntryState
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant, ServiceCall, ServiceResponse, SupportsResponse
-from homeassistant.exceptions import HomeAssistantError
+from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import config_validation as cv, device_registry as dr, issue_registry as ir, service
 from homeassistant.helpers.typing import ConfigType
 import voluptuous as vol
@@ -118,13 +118,20 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         """Laufzeitobjekt zum gewählten Gerät (ein Gerät gehört genau zu einem Eintrag)."""
         device = dr.async_get(hass).async_get(call.data["device_id"])
         entry = hass.config_entries.async_get_entry(device.config_entry_id) if device else None
-        return getattr(entry, "runtime_data", None) if entry and entry.domain == DOMAIN else None
+        if entry is None or entry.domain != DOMAIN:
+            return None
+        if entry.state is not ConfigEntryState.LOADED:
+            # A disabled or failed entry has no runtime object: say so instead of "not a Chihiros device"
+            raise ServiceValidationError(
+                translation_domain=DOMAIN, translation_key="not_loaded", translation_placeholders={"name": entry.title}
+            )
+        return getattr(entry, "runtime_data", None)
 
     # Dosierpumpe: Dienste mit Gerät
     def doser(call: ServiceCall) -> ChihirosDoser:
         if isinstance(runtime := runtime_of(call), ChihirosDoser):
             return runtime
-        raise HomeAssistantError(translation_domain=DOMAIN, translation_key="no_doser")
+        raise ServiceValidationError(translation_domain=DOMAIN, translation_key="no_doser")
 
     async def dose(call: ServiceCall) -> None:
         await doser(call).async_dose(call.data["pump"], call.data.get("ml"))
@@ -140,7 +147,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         spread = None
         if data.get("mode") == "spread":
             if not {"start", "duration", "count", "daily_ml"} <= data.keys():
-                raise HomeAssistantError(translation_domain=DOMAIN, translation_key="spread_fields")
+                raise ServiceValidationError(translation_domain=DOMAIN, translation_key="spread_fields")
             spread = (data["start"], data["duration"], data["count"], data["daily_ml"])
         await doser(call).async_plan(
             data["pump"], data.get("mode", "daily"), doses=doses, weekdays=data.get("weekdays"), spread=spread
@@ -209,7 +216,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     def any_device(call: ServiceCall) -> ChihirosDevice:
         if isinstance(runtime := runtime_of(call), ChihirosDevice):
             return runtime
-        raise HomeAssistantError(translation_domain=DOMAIN, translation_key="no_device")
+        raise ServiceValidationError(translation_domain=DOMAIN, translation_key="no_device")
 
     async def send_raw(call: ServiceCall) -> ServiceResponse:
         frames = [(f["cmd"], f["mode"], list(f.get("params", []))) for f in call.data["frames"]]
