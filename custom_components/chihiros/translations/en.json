@@ -238,6 +238,15 @@
     "not_loaded": {
       "message": "{name} is not loaded right now (disabled or setup failed). Check it under Settings > Devices & services."
     },
+    "push_low_title": {
+      "message": "{name}: pump {pump} almost empty"
+    },
+    "push_low_message": {
+      "message": "About {ml} ml of {capacity} ml left. Refill it and then press \"Pump {pump} container refilled\"."
+    },
+    "push_low_message_days": {
+      "message": "About {ml} ml of {capacity} ml left (lasts about {days} days). Refill it and then press \"Pump {pump} container refilled\"."
+    },
     "no_capacity": {
       "message": "Set the container size of pump {pump} first."
     },

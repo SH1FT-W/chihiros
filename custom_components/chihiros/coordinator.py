@@ -19,7 +19,7 @@ from homeassistant.components import bluetooth
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
-from homeassistant.helpers import device_registry as dr, issue_registry as ir
+from homeassistant.helpers import device_registry as dr, issue_registry as ir, translation
 from homeassistant.helpers.event import async_call_later, async_track_time_change, async_track_time_interval
 from homeassistant.helpers.storage import Store
 from homeassistant.helpers.sun import get_astral_event_date
@@ -1115,17 +1115,27 @@ class ChihirosDoser(ChihirosDevice):
             return
         p.notified = True
         self.save()
-        reach = "" if days is None else f" (reicht noch ca. {days} Tage)"
-        self.hass.async_create_task(
-            self._push(
-                target,
-                {
-                    "title": f"{self.name}: Pumpe {pump} fast leer",
-                    "message": f"Noch etwa {left:.0f} ml von {cap:.0f} ml{reach}. Bitte nachfüllen und danach "
-                    f"„Pumpe {pump} Behälter aufgefüllt“ drücken.",
-                },
-            ),
-            f"{DOMAIN}_notify_pump_{pump}",
+        self.hass.async_create_task(self._push_low(target, pump, left, cap, days), f"{DOMAIN}_notify_pump_{pump}")
+
+    async def _push_low(self, target: str, pump: int, left: float, cap: float, days: int | None) -> None:
+        """Push "container almost empty" in the system language (texts in the translations, `exceptions`)."""
+        texts = await translation.async_get_translations(self.hass, self.hass.config.language, "exceptions", [DOMAIN])
+        values = {"name": self.name, "pump": str(pump), "ml": f"{left:.0f}", "capacity": f"{cap:.0f}"}
+        key = "push_low_message" if days is None else "push_low_message_days"
+        if days is not None:
+            values["days"] = str(days)
+
+        def text(name: str, fallback: str) -> str:
+            return texts.get(f"component.{DOMAIN}.exceptions.{name}.message", fallback).format(**values)
+
+        await self._push(
+            target,
+            {
+                "title": text("push_low_title", "{name}: pump {pump} almost empty"),
+                "message": text(
+                    key, 'About {ml} ml of {capacity} ml left. Refill it and press "Pump {pump} container refilled".'
+                ),
+            },
         )
 
     async def _push(self, target: str, data: dict[str, str]) -> None:

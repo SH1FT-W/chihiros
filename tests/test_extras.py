@@ -268,7 +268,9 @@ async def test_set_container_remaining_and_push(hass: HomeAssistant, doser, devi
     await tick(hass, freezer, 2 * 86400)
     await hass.async_block_till_done()
     assert hass.states.get(f"sensor.{P}_pumpe_1_restmenge").state == "80.0"
-    assert len(pushes) == 1 and "Pumpe 1" in pushes[0]["title"]
+    assert len(pushes) == 1
+    assert pushes[0]["title"] == "DYDOSED05E00ABCDEF: Pumpe 1 fast leer"
+    assert pushes[0]["message"].startswith("Noch etwa 80 ml von 450 ml (reicht noch ca. 1 Tage).")
     assert hass.states.get(f"sensor.{P}_pumpe_1_reicht_noch").state == "1"  # Verbrauch 60 ml/Tag, ohne den Startwert
     await tick(hass, freezer, 3600)
     await hass.async_block_till_done()
@@ -277,9 +279,12 @@ async def test_set_container_remaining_and_push(hass: HomeAssistant, doser, devi
     await call(hass, "button", "press", {"entity_id": f"button.{P}_pumpe_1_behalter_aufgefullt"})
     assert hass.states.get(f"sensor.{P}_pumpe_1_restmenge").state == "450.0"
     devices.total[0] = 1055 + 1200 + 3700  # wieder unter 20 %
+    hass.config.language = "en"  # the push follows the system language
     await tick(hass, freezer, 86400)
     await hass.async_block_till_done()
     assert len(pushes) == 2
+    assert pushes[1]["title"] == "DYDOSED05E00ABCDEF: pump 1 almost empty"
+    assert pushes[1]["message"].startswith("About 80 ml of 450 ml left")
 
     with pytest.raises(ServiceValidationError):  # ohne Behältergröße geht es nicht
         await call(hass, DOMAIN, "set_container_remaining", {"device_id": device_id, "pump": 2, "ml": 10})

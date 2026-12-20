@@ -238,6 +238,15 @@
     "not_loaded": {
       "message": "{name} ist gerade nicht geladen (deaktiviert oder Einrichtung fehlgeschlagen). Unter Einstellungen > Geräte & Dienste prüfen."
     },
+    "push_low_title": {
+      "message": "{name}: Pumpe {pump} fast leer"
+    },
+    "push_low_message": {
+      "message": "Noch etwa {ml} ml von {capacity} ml. Bitte nachfüllen und danach „Pumpe {pump} Behälter aufgefüllt“ drücken."
+    },
+    "push_low_message_days": {
+      "message": "Noch etwa {ml} ml von {capacity} ml (reicht noch ca. {days} Tage). Bitte nachfüllen und danach „Pumpe {pump} Behälter aufgefüllt“ drücken."
+    },
     "no_capacity": {
       "message": "Erst die Behältergröße von Pumpe {pump} eintragen."
     },
