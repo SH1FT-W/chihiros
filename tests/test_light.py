@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import ast
 from datetime import timedelta
+from pathlib import Path
 
 from homeassistant.const import STATE_OFF, STATE_ON, STATE_UNAVAILABLE
 from homeassistant.core import HomeAssistant
@@ -164,7 +166,7 @@ async def test_restore_after_power_loss(hass: HomeAssistant, light, devices: Fak
     assert levels(devices) == {0: 40, 1: 30, 2: 20}  # Farbe nach Stromausfall wieder gesetzt
     assert hass.states.get(LIGHT).state == STATE_ON
     diag = await async_get_config_entry_diagnostics(hass, light)
-    assert diag["rssi"] == -65 and any("wieder in Reichweite" in line for line in diag["log"])
+    assert diag["rssi"] == -65 and any("back in range" in line for line in diag["log"])
     # Sperre: sofort erneutes Auftauchen sendet nicht nochmal
     devices.clear()
     bt.vanish(LIGHT_ADDR)
@@ -265,4 +267,17 @@ async def test_curve_reports_points_that_stay_missing(hass: HomeAssistant, light
     devices._answer = never_store_0859  # type: ignore[method-assign]
     points = [{"time": "08:59"}, {"time": "10:00", "red": 50, "green": 50, "blue": 50}, {"time": "19:00"}]
     await call(hass, DOMAIN, "set_auto_curve", {"entity_id": LIGHT, "points": points})
-    assert light.runtime_data._log[-2].endswith("Tagesablauf unvollständig in der Lampe, fehlt: 08:59")
+    assert light.runtime_data._log[-2].endswith("daily schedule incomplete in the lamp, missing: 08:59")
+
+
+def test_diagnostics_notes_are_english():
+    """Diagnostics log entries are English (they end up in bug reports); German text has umlauts or "Pumpe"."""
+    source = Path(__file__).parents[1] / "custom_components" / "chihiros" / "coordinator.py"
+    texts = [
+        ast.unparse(node.args[0])
+        for node in ast.walk(ast.parse(source.read_text(encoding="utf-8")))
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr == "note"
+    ]
+    assert len(texts) >= 15
+    for text in texts:
+        assert text.isascii() and not any(word in text for word in ("Pumpe", "Tagesablauf", "Auto an", "Auto aus"))

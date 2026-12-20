@@ -143,3 +143,30 @@ async def test_doser_unload_cancels_poll(hass: HomeAssistant, doser, devices: Fa
         assert await hass.config_entries.async_unload(doser.entry_id)
         await hass.async_block_till_done()
     assert task.cancelled()
+
+
+async def test_low_container_push_is_cancelled_on_unload(hass: HomeAssistant, doser, devices: FakeDevices, freezer):
+    """The low container push runs as a task of the entry: unloading cancels a push that still hangs."""
+    tasks = spy_tasks(doser.runtime_data)
+    started, release = asyncio.Event(), asyncio.Event()
+
+    async def hanging_push(_call) -> None:  # notify.handy does not answer until the test ends
+        started.set()
+        await release.wait()
+
+    hass.services.async_register("notify", "handy", hanging_push)
+    hass.config_entries.async_update_entry(doser, options={"notify_service": "notify.handy", "notify_percent": 20})
+    await tick(hass, freezer, 91)
+    await call(hass, "number", "set_value", {"entity_id": f"number.{P}_pumpe_1_behaltergrosse", "value": 100})
+    devices.total[0] = 1055 + 850  # 85 ml used, 15 ml left
+    freezer.tick(timedelta(seconds=86400))
+    async_fire_time_changed(hass)
+    await asyncio.wait_for(started.wait(), 5)
+    try:
+        push = [t for t in tasks if t.get_name() == f"{DOMAIN} notify pump 1"]
+        assert push and not push[0].done()
+        assert await hass.config_entries.async_unload(doser.entry_id)
+        await hass.async_block_till_done()
+        assert push[0].cancelled()
+    finally:
+        release.set()

@@ -156,7 +156,7 @@ class ChihirosDevice:
         previous_rssi, self.rssi = self.rssi, info.rssi
         self.last_seen = dt_util.utcnow()
         if came_back:
-            self.note("wieder in Reichweite eines Bluetooth-Proxys")
+            self.note("back in range of a Bluetooth adapter or proxy")
             self._on_came_back()
         # Werbepakete kommen im Sekundentakt; die Entitäten nur schreiben, wenn sich etwas Sichtbares ändert
         # (Rückkehr oder RSSI um mehr als RSSI_STEP), sonst flutet jedes Paket die Zustandsmaschine.
@@ -166,7 +166,7 @@ class ChihirosDevice:
     @callback
     def _on_unavailable(self, _info: bluetooth.BluetoothServiceInfoBleak) -> None:
         self.present = False
-        self.note("von keinem Bluetooth-Proxy mehr gesehen")
+        self.note("no longer seen by any Bluetooth adapter or proxy")
         self.async_update_listeners()
 
     def _on_came_back(self) -> None:
@@ -260,7 +260,7 @@ class ChihirosDevice:
         return {**self._dump(), "firmware": self.firmware}
 
     def note(self, text: str, level: int = logging.INFO) -> None:
-        """Eintrag ins Diagnose-Protokoll (letzte 20) und ins HA-Log mit der angegebenen Stufe."""
+        """Entry in the diagnostics log (last 20) and in the HA log at the given level; texts in English."""
         stamp = dt_util.now().strftime("%d.%m. %H:%M:%S")
         self._log = [*self._log[-19:], f"{stamp} {text}"]
         _LOGGER.log(level, "%s: %s", self.name, text)
@@ -456,7 +456,7 @@ class ChihirosLight(ChihirosDevice):
         ]
         await self.send(frames, wait=0.2)
         if self.auto:
-            self.note("manuell übernommen (Auto aus)", logging.DEBUG)  # passiert bei jedem Farbwechsel aus Auto
+            self.note("taken over manually (auto off)", logging.DEBUG)  # happens on every colour change out of auto
         self.auto = False
         self.levels = levels
         self.known = True
@@ -507,7 +507,7 @@ class ChihirosLight(ChihirosDevice):
         if on:
             await self.command([protocol.auto_mode(self.link.ids)])
             self.auto = True
-            self.note("Auto an: Lampe spielt ihren Tagesablauf ab")
+            self.note("auto on: the lamp plays its daily schedule")
         else:
             await self.command(
                 [protocol.manual_mode(self.link.ids)]
@@ -517,7 +517,7 @@ class ChihirosLight(ChihirosDevice):
                 ]
             )
             self.auto = False
-            self.note("Auto aus: HA steuert die Farbe")
+            self.note("auto off: Home Assistant controls the colour")
         self.save()
         self.async_update_listeners()
 
@@ -546,13 +546,13 @@ class ChihirosLight(ChihirosDevice):
             missing = await self._missing_points(points)
         if missing:
             times = ", ".join(f"{t // 60:02d}:{t % 60:02d}" for t, _ in missing)
-            self.note(f"Tagesablauf unvollständig in der Lampe, fehlt: {times}")
+            self.note(f"daily schedule incomplete in the lamp, missing: {times}")
             _LOGGER.warning("%s: Tagesablauf unvollständig, fehlende Punkte: %s", self.name, times)
         self.curve = tuple(points)
         self.weekday_settings = []
         if activate:
             self.auto = True
-        self.note(f"Tagesablauf mit {len(points)} Stützpunkten gespeichert" + (", Auto an" if activate else ""))
+        self.note(f"daily schedule with {len(points)} points saved" + (", auto on" if activate else ""))
         self.save()
         self.async_update_listeners()
 
@@ -621,7 +621,7 @@ class ChihirosLight(ChihirosDevice):
         ]
         self.curve = ()
         self.auto = True
-        self.note(f"{len(settings)} Tagesabläufe je Wochentag gespeichert, Auto an")
+        self.note(f"{len(settings)} weekday schedules saved, auto on")
         self.save()
         self.async_update_listeners()
 
@@ -644,7 +644,7 @@ class ChihirosLight(ChihirosDevice):
         minutes = self.settings.feed_minutes
         self.feeding_until = dt_util.utcnow() + timedelta(minutes=minutes)
         self._feed_cancel = async_call_later(self.hass, minutes * 60, self._feed_done)
-        self.note(f"Fütterungslicht für {minutes} Minuten")
+        self.note(f"feeding light for {minutes} minutes")
         self.async_update_listeners()
 
     @callback
@@ -718,7 +718,7 @@ class ChihirosLight(ChihirosDevice):
         finished = st.acclim_on and self.acclimatization_factor() >= 1
         if finished:
             st.acclim_on = False
-            self.note("Eingewöhnung abgeschlossen – volle Helligkeit")
+            self.note("acclimatization finished, full brightness")
             self.save()
         if st.sun_on or st.acclim_on or finished:
             self._background(self._safe(self._apply_program()), "nachts")
@@ -892,7 +892,7 @@ class ChihirosDoser(ChihirosDevice):
         p.today_ml = round(p.today_ml + amount, 2)
         p.total_ml = round(p.total_ml + amount, 2)
         p.cycles += 1
-        self.note(f"Pumpe {pump}: {amount} ml dosiert")
+        self.note(f"pump {pump}: {amount} ml dosed")
         self.save()
         self._check_containers()
         # Die Pumpe läuft noch: Zähler kurz danach neu lesen (ein Timer, eine weitere Dosis ersetzt ihn).
@@ -918,7 +918,7 @@ class ChihirosDoser(ChihirosDevice):
         await self.command([protocol.calibrate(self.link.ids, pump - 1, seconds, measured_ml)], retry=False)
         if measured_ml is not None:
             self.pumps[pump - 1].last_calibration = dt_util.now().isoformat(timespec="seconds")
-            self.note(f"Pumpe {pump}: kalibriert mit {measured_ml} ml")
+            self.note(f"pump {pump}: calibrated with {measured_ml} ml")
             self.save()
         self.async_update_listeners()
 
@@ -967,7 +967,7 @@ class ChihirosDoser(ChihirosDevice):
             if spread is None
             else {"start": _hhmm(spread[0]), "minutes": spread[1], "count": spread[2], "ml_per_day": spread[3]},
         }
-        self.note(f"Pumpe {pump}: Plan „{mode}“ gesetzt")
+        self.note(f'pump {pump}: plan "{mode}" set')
         self.save()
         self.async_update_listeners()
 
@@ -975,7 +975,7 @@ class ChihirosDoser(ChihirosDevice):
         self._check(pump)
         await self.command([protocol.reset_program(self.link.ids, pump - 1)])
         self.pumps[pump - 1].plan = None
-        self.note(f"Pumpe {pump}: Plan gelöscht")
+        self.note(f"pump {pump}: plan cleared")
         self.save()
         self.async_update_listeners()
 
@@ -1043,7 +1043,7 @@ class ChihirosDoser(ChihirosDevice):
         p.refill_ha_ml = p.total_ml
         p.refill_start_ml = None
         p.notified = False
-        self.note(f"Pumpe {pump}: Behälter aufgefüllt ({p.capacity} ml)")
+        self.note(f"pump {pump}: container refilled ({p.capacity} ml)")
         self.save()
         self._check_containers()
 
@@ -1058,7 +1058,7 @@ class ChihirosDoser(ChihirosDevice):
         self.refill(pump)
         p.refill_start_ml = min(float(ml), p.capacity)
         p.notified = False
-        self.note(f"Pumpe {pump}: Restmenge auf {p.refill_start_ml:g} ml gesetzt")
+        self.note(f"pump {pump}: remaining amount set to {p.refill_start_ml:g} ml")
         self.save()
         self._check_containers()
         self.async_update_listeners()
@@ -1115,7 +1115,8 @@ class ChihirosDoser(ChihirosDevice):
             return
         p.notified = True
         self.save()
-        self.hass.async_create_task(self._push_low(target, pump, left, cap, days), f"{DOMAIN}_notify_pump_{pump}")
+        # Tied to the entry: cancelled on unload instead of outliving it.
+        self._background(self._push_low(target, pump, left, cap, days), f"notify pump {pump}")
 
     async def _push_low(self, target: str, pump: int, left: float, cap: float, days: int | None) -> None:
         """Push "container almost empty" in the system language (texts in the translations, `exceptions`)."""
