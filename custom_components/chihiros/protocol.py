@@ -49,7 +49,7 @@ def checksum(frame: bytes | bytearray) -> int:
 def encode(ids: MessageIds, cmd: int, mode: int, params: Sequence[int]) -> bytes:
     """Einen Befehl als Rahmen bauen."""
     if any(not 0 <= p <= 255 for p in params):
-        raise ValueError(f"Parameter außerhalb 0–255: {list(params)}")
+        raise ValueError(f"parameter outside 0 to 255: {list(params)}")
     hi, lo = ids.next()
     frame = bytes([cmd, 1, len(params) + 5, hi, lo, mode, *params])
     return frame + bytes([checksum(frame)])
@@ -103,7 +103,7 @@ def curve_point(ids: MessageIds, channel: int, minutes: int, level: int, *, sea_
     Z Light TINY, Terrarium Egg): `[Kanal, Halbstunden-Index, Wert]`, gerundet wie die App (Rest > 14 → nächster).
     """
     if not 0 <= minutes <= 1439:
-        raise ValueError("Uhrzeit außerhalb des Tages")
+        raise ValueError("time of day out of range")
     level = max(0, min(100, int(level)))
     if sea_led:
         hour, minute = divmod(minutes, 60)
@@ -135,7 +135,7 @@ def _volume(ml: float) -> list[int]:
     """Volumen in 0,1-ml-Schritten: hi × 25,6 ml + lo × 0,1 ml."""
     tenths = round(ml * 10)
     if not 0 <= tenths <= 65535:
-        raise ValueError("Volumen außerhalb 0–6553,5 ml")
+        raise ValueError("volume outside 0 to 6553.5 ml")
     return list(divmod(tenths, 256))
 
 
@@ -146,7 +146,7 @@ def dosing_auth(ids: MessageIds) -> list[bytes]:
 
 def dose(ids: MessageIds, pump: int, ml: float) -> bytes:
     if not DOSE_MIN_ML <= ml <= DOSE_MAX_ML:
-        raise ValueError(f"Dosis muss zwischen {DOSE_MIN_ML} und {DOSE_MAX_ML} ml liegen")
+        raise ValueError(f"dose must be between {DOSE_MIN_ML} and {DOSE_MAX_ML} ml")
     return encode(ids, 0xA5, 27, [pump, 0, 0, *_volume(ml)])
 
 
@@ -159,7 +159,7 @@ def calibrate(ids: MessageIds, pump: int, seconds: int | None, measured_ml: floa
         microliters = round(measured_ml * 1000)
         whole, rest = divmod(microliters, 1000)
         if not 0 <= whole <= 255:
-            raise ValueError("Messwert außerhalb 0–255 ml")
+            raise ValueError("measured amount outside 0 to 255 ml")
         vol = [whole, (rest + 5) // 10]
     return encode(ids, 0xA5, 22, [pump, time_byte, *vol])
 
@@ -236,16 +236,16 @@ def plan(
     frames = [reset_program(ids, pump), channel_state(ids, pump, active=True, compensate=compensate)]
     if kind == PLAN_SPREAD:
         if spread is None:
-            raise ValueError("Für „frei“ fehlen Start, Dauer, Anzahl und Tagesmenge")
+            raise ValueError("spread needs start, duration, count and daily amount")
         start, duration, count, daily = spread
         if duration < 1 or not 1 <= count <= 255:
-            raise ValueError("Dauer ≥ 1 Minute, 1–255 Gaben")
+            raise ValueError("spread needs a duration of at least 1 minute and 1 to 255 doses")
         end = start + duration  # wie die App: nicht über Mitternacht umbrechen
         frames.append(dosing_set(ids, pump, daily, weekdays))
         record = [start // 60, start % 60, end // 60, end % 60, count]
         return frames + _batched(ids, 23, [pump], [record])
     if not doses:
-        raise ValueError("Mindestens ein Zeitpunkt")
+        raise ValueError("at least one time is needed")
     frames.append(dosing_set(ids, pump, sum(ml for _, ml in doses), weekdays))
     records = [[t // 60, t % 60, *_volume(ml)] for t, ml in sorted(doses)]
     if kind == PLAN_TIMER:

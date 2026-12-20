@@ -119,7 +119,7 @@ async def test_timeout(hass: HomeAssistant, link):
     with (
         patch.object(ble, "establish_connection", AsyncMock(return_value=client)),
         patch.object(ble, "OP_TIMEOUT", 0.05),
-        pytest.raises(ble.ChihirosUnavailable, match="Zeitüberschreitung"),
+        pytest.raises(ble.ChihirosUnavailable, match="^timed out after"),
     ):
         await lk.send([b"x"], wait=0)
     assert not lk.connected
@@ -144,13 +144,15 @@ async def test_not_seen_and_missing_char(hass: HomeAssistant, link):
     lk, _ = link
     with (
         patch.object(ble.bluetooth, "async_ble_device_from_address", return_value=None),
-        pytest.raises(ble.ChihirosUnavailable, match="Proxy"),
+        pytest.raises(ble.ChihirosUnavailable) as err,
     ):
         await lk.send([b"x"], wait=0)
+    # the reason reaches the user verbatim (action error, `last_error`): plain English, no class name prefix
+    assert str(err.value) == "no Bluetooth adapter or proxy sees the device" == lk.last_error
     client = make_client(write_uuid="0000ffff-0000-1000-8000-00805f9b34fb")
     with (
         patch.object(ble, "establish_connection", AsyncMock(return_value=client)),
-        pytest.raises(ble.ChihirosUnavailable),
+        pytest.raises(ble.ChihirosUnavailable, match="^write characteristic missing$"),
     ):
         await lk.send([b"x"], wait=0)
 

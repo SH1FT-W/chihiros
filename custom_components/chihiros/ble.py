@@ -47,7 +47,10 @@ LAST_ATTEMPT = 2
 
 
 class ChihirosUnavailable(Exception):
-    """Gerät gerade nicht erreichbar (kein Proxy sieht es, Verbindung scheitert oder dauert zu lange)."""
+    """Device not reachable right now (no proxy sees it, connecting fails or takes too long).
+
+    The message is shown to users as is (action error, `last_error` attribute), so it is plain English.
+    """
 
 
 class ChihirosLink:
@@ -99,14 +102,16 @@ class ChihirosLink:
                     except (*BLEAK_RETRY_EXCEPTIONS, ChihirosUnavailable) as err:
                         await self._drop()
                         if attempt == LAST_ATTEMPT:
+                            if isinstance(err, ChihirosUnavailable):
+                                raise
                             raise ChihirosUnavailable(f"{type(err).__name__}: {err}".strip()) from err
                         _LOGGER.debug("%s: Versuch %s gescheitert: %s", self.name, attempt, err)
                 if wait:
                     await asyncio.sleep(wait)
             except TimeoutError as err:
                 await self._drop()
-                self._failed(f"Zeitüberschreitung nach {OP_TIMEOUT} s")
-                raise ChihirosUnavailable(f"Zeitüberschreitung nach {OP_TIMEOUT} s") from err
+                self._failed(f"timed out after {OP_TIMEOUT} s")
+                raise ChihirosUnavailable(f"timed out after {OP_TIMEOUT} s") from err
             except ChihirosUnavailable as err:
                 self._failed(str(err))
                 raise
@@ -127,7 +132,7 @@ class ChihirosLink:
             await self._connect()  # ohne äußere Zeitgrenze, siehe Modulbeschreibung
         client, char = self._client, self._write_char
         if client is None or char is None:
-            raise ChihirosUnavailable("keine Verbindung")
+            raise ChihirosUnavailable("no connection")
         async with asyncio.timeout(OP_TIMEOUT):
             for i, frame in enumerate(frames):
                 if i:
@@ -137,7 +142,7 @@ class ChihirosLink:
     async def _connect(self) -> None:
         device = bluetooth.async_ble_device_from_address(self.hass, self.address, connectable=True)
         if device is None:
-            raise ChihirosUnavailable("kein Bluetooth-Proxy sieht das Gerät")
+            raise ChihirosUnavailable("no Bluetooth adapter or proxy sees the device")
         client = await establish_connection(
             BleakClientWithServiceCache,
             device,
@@ -152,7 +157,7 @@ class ChihirosLink:
         write = services.get_characteristic(HM10_RX_CHAR) or services.get_characteristic(UART_RX_CHAR)
         if write is None:
             await client.disconnect()
-            raise ChihirosUnavailable("Schreib-Merkmal fehlt")
+            raise ChihirosUnavailable("write characteristic missing")
         if write.uuid.lower() == UART_RX_CHAR.lower():
             notify = services.get_characteristic(UART_TX_CHAR)
         else:

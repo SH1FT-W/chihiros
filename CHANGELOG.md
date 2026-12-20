@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Error reasons in English:** when a device cannot be reached or a dosing program does not fit, the reason in the error message and in the `last_error` attribute of "Reachable" was partly German (for example "kein Bluetooth-Proxy sieht das Gerät") and could carry an internal class name. It now reads in plain English, for example "no Bluetooth adapter or proxy sees the device".
+
 ## 26.12.1 – 03.12.2026
 
 - **Lite controllers keep their weekday schedule after a power cut:** A II, Z Light TINY (DYZSD), Terrarium Egg and Commander 1 only run their schedule after a power cut when it is written again. This already happened for a schedule set with `chihiros.set_auto_curve`; a schedule set with `chihiros.set_weekday_schedule` is now written again too.

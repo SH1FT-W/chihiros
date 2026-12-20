@@ -61,7 +61,7 @@ def test_curve_and_modes():
     assert list(p.auto_mode(ids_at(0, 0))[5:9]) == [5, 3, 255, 255]
     assert list(p.manual_mode(ids_at(0, 0))[5:9]) == [5, 11, 255, 255]
     assert list(p.reset_auto(ids_at(0, 0))[5:9]) == [5, 5, 255, 255]
-    with pytest.raises(ValueError, match="Uhrzeit"):
+    with pytest.raises(ValueError, match="time of day"):
         p.curve_point(ids_at(0, 0), 0, 1440, 0)
 
 
@@ -79,13 +79,13 @@ def test_dosing_frames():
     assert list(frames[2][5:12]) == [27, 0, 127, 1, 0, 0, 30]  # 3,0 ml am Tag
     assert list(frames[3][5:12]) == [21, 0, 1, 8, 0, 0, 15]
     assert list(frames[4][8:10]) == [20, 0]
-    with pytest.raises(ValueError, match="Dosis"):
+    with pytest.raises(ValueError, match="dose must be between"):
         p.dose(ids, 0, 0.1)
-    with pytest.raises(ValueError, match="Zeitpunkt"):
+    with pytest.raises(ValueError, match="at least one time"):
         p.program(ids, 0, [], 1)
-    with pytest.raises(ValueError, match="Parameter"):
+    with pytest.raises(ValueError, match="parameter outside"):
         p.encode(ids, 1, 1, [300])
-    with pytest.raises(ValueError, match="Messwert"):
+    with pytest.raises(ValueError, match="measured amount outside"):
         p.calibrate(ids, 0, None, 300)
 
 
