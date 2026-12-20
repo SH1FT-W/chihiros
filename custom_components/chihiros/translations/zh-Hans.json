@@ -275,15 +275,15 @@
       "fields": {
         "red": {
           "name": "红色",
-          "description": "%"
+          "description": "0 到 100 %。留空则保持该通道不变。"
         },
         "green": {
           "name": "绿色",
-          "description": "%"
+          "description": "0 到 100 %。留空则保持该通道不变。"
         },
         "blue": {
           "name": "蓝色",
-          "description": "%"
+          "description": "0 到 100 %。留空则保持该通道不变。"
         },
         "transition": {
           "name": "渐变",
@@ -291,11 +291,11 @@
         },
         "white": {
           "name": "白色",
-          "description": "%"
+          "description": "0 到 100 %。留空则保持该通道不变。"
         },
         "warm": {
           "name": "暖白色",
-          "description": "%"
+          "description": "0 到 100 %。留空则保持该通道不变。"
         }
       }
     },
@@ -482,6 +482,10 @@
     "container_low": {
       "title": "{name}：泵 {pump} 的容器即将用完",
       "description": "泵 {pump} 的容器中约剩 {ml} ml（约可用 {days} 天）。补充后按下“泵 {pump} 容器已补充”，此通知即会消失。"
+    },
+    "container_low_no_days": {
+      "title": "{name}：泵 {pump} 的容器即将用完",
+      "description": "泵 {pump} 的容器中约剩 {ml} ml。补充后按下“泵 {pump} 容器已补充”，此通知即会消失。"
     }
   },
   "options": {
@@ -506,6 +510,25 @@
         "white": "白光（1 个通道）",
         "rgb": "RGB（3 个通道）",
         "wrgb": "WRGB（4 个通道）"
+      }
+    },
+    "mode": {
+      "options": {
+        "daily": "每日固定时间",
+        "once": "一次",
+        "timer": "定时",
+        "spread": "在时间窗口内分散"
+      }
+    },
+    "weekday": {
+      "options": {
+        "mon": "星期一",
+        "tue": "星期二",
+        "wed": "星期三",
+        "thu": "星期四",
+        "fri": "星期五",
+        "sat": "星期六",
+        "sun": "星期日"
       }
     }
   }

@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **Repair notice without "about ? days":** right after a refill (or after setting the container level) there is no consumption yet to estimate from. The "container almost empty" repair notice then read "about ? days". It now leaves the days out until there is an estimate.
+- **Pump actions list only pumps:** in the action editor, the "Dosing pump" field of dose, calibrate, dosing program, counters and container level now offers only dosing pumps, not your lamps.
+- **Readable choices in the action editor:** the type of a dosing program and the weekdays show as words in your language (for example "Daily at fixed times", "Monday") instead of `daily` or `mon`. YAML keeps the same values.
+- **Clearer channel fields:** the channel fields of "Set channels" say their range and that a channel left out stays as it is, instead of a bare "%".
+
 ## 26.12.3 – 20.12.2026
 
 - **More languages:** names, setup, actions, repairs and the low container push are now also in French, Dutch, Spanish, Italian and Simplified Chinese.

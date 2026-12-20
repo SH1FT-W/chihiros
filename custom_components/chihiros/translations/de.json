@@ -275,15 +275,15 @@
       "fields": {
         "red": {
           "name": "Rot",
-          "description": "%"
+          "description": "0 bis 100 %. Weglassen, damit der Kanal bleibt, wie er ist."
         },
         "green": {
           "name": "Grün",
-          "description": "%"
+          "description": "0 bis 100 %. Weglassen, damit der Kanal bleibt, wie er ist."
         },
         "blue": {
           "name": "Blau",
-          "description": "%"
+          "description": "0 bis 100 %. Weglassen, damit der Kanal bleibt, wie er ist."
         },
         "transition": {
           "name": "Übergang",
@@ -291,11 +291,11 @@
         },
         "white": {
           "name": "Weiß",
-          "description": "%"
+          "description": "0 bis 100 %. Weglassen, damit der Kanal bleibt, wie er ist."
         },
         "warm": {
           "name": "Warmweiß",
-          "description": "%"
+          "description": "0 bis 100 %. Weglassen, damit der Kanal bleibt, wie er ist."
         }
       }
     },
@@ -482,6 +482,10 @@
     "container_low": {
       "title": "{name}: Behälter von Pumpe {pump} fast leer",
       "description": "Im Behälter von Pumpe {pump} sind noch etwa {ml} ml (reicht noch ca. {days} Tage). Nach dem Auffüllen den Knopf „Pumpe {pump} Behälter aufgefüllt“ drücken – dann verschwindet dieser Hinweis."
+    },
+    "container_low_no_days": {
+      "title": "{name}: Behälter von Pumpe {pump} fast leer",
+      "description": "Im Behälter von Pumpe {pump} sind noch etwa {ml} ml. Nach dem Auffüllen den Knopf „Pumpe {pump} Behälter aufgefüllt“ drücken – dann verschwindet dieser Hinweis."
     }
   },
   "options": {
@@ -506,6 +510,25 @@
         "white": "Weiß (1 Kanal)",
         "rgb": "RGB (3 Kanäle)",
         "wrgb": "WRGB (4 Kanäle)"
+      }
+    },
+    "mode": {
+      "options": {
+        "daily": "Täglich zu festen Uhrzeiten",
+        "once": "Einmalig",
+        "timer": "Timer",
+        "spread": "Über ein Zeitfenster verteilt"
+      }
+    },
+    "weekday": {
+      "options": {
+        "mon": "Montag",
+        "tue": "Dienstag",
+        "wed": "Mittwoch",
+        "thu": "Donnerstag",
+        "fri": "Freitag",
+        "sat": "Samstag",
+        "sun": "Sonntag"
       }
     }
   }

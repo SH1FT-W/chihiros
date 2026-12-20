@@ -49,7 +49,9 @@ dose:
       required: true
       selector:
         device:
-          integration: chihiros
+          filter:
+            integration: chihiros
+            model: Dosing Pump  # only pumps in the picker; must match ChihirosDoser.model_name
     pump: &pump
       required: true
       selector:
@@ -77,12 +79,14 @@ set_dosing_program:
       default: daily
       selector:
         select:
+          translation_key: mode
           options: [daily, once, timer, spread]
     weekdays:
       example: '["mon", "wed", "fri"]'
       selector:
         select:
           multiple: true
+          translation_key: weekday
           options: [mon, tue, wed, thu, fri, sat, sun]
     times:
       example: '["08:00", "20:00"]'

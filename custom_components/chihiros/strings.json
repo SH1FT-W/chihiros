@@ -275,15 +275,15 @@
       "fields": {
         "red": {
           "name": "Red",
-          "description": "%"
+          "description": "0 to 100 %. Leave it out to keep the channel as it is."
         },
         "green": {
           "name": "Green",
-          "description": "%"
+          "description": "0 to 100 %. Leave it out to keep the channel as it is."
         },
         "blue": {
           "name": "Blue",
-          "description": "%"
+          "description": "0 to 100 %. Leave it out to keep the channel as it is."
         },
         "transition": {
           "name": "Transition",
@@ -291,11 +291,11 @@
         },
         "white": {
           "name": "White",
-          "description": "%"
+          "description": "0 to 100 %. Leave it out to keep the channel as it is."
         },
         "warm": {
           "name": "Warm white",
-          "description": "%"
+          "description": "0 to 100 %. Leave it out to keep the channel as it is."
         }
       }
     },
@@ -482,6 +482,10 @@
     "container_low": {
       "title": "{name}: container of pump {pump} almost empty",
       "description": "About {ml} ml left in the container of pump {pump} (about {days} days). After refilling press \"Pump {pump} container refilled\" and this notice disappears."
+    },
+    "container_low_no_days": {
+      "title": "{name}: container of pump {pump} almost empty",
+      "description": "About {ml} ml left in the container of pump {pump}. After refilling press \"Pump {pump} container refilled\" and this notice disappears."
     }
   },
   "options": {
@@ -506,6 +510,25 @@
         "white": "White (1 channel)",
         "rgb": "RGB (3 channels)",
         "wrgb": "WRGB (4 channels)"
+      }
+    },
+    "mode": {
+      "options": {
+        "daily": "Daily at fixed times",
+        "once": "Once",
+        "timer": "Timer",
+        "spread": "Spread over a window"
+      }
+    },
+    "weekday": {
+      "options": {
+        "mon": "Monday",
+        "tue": "Tuesday",
+        "wed": "Wednesday",
+        "thu": "Thursday",
+        "fri": "Friday",
+        "sat": "Saturday",
+        "sun": "Sunday"
       }
     }
   }

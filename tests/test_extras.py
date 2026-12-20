@@ -250,6 +250,25 @@ async def test_container_level_and_warning(hass: HomeAssistant, doser, devices: 
     assert hass.states.get(f"button.{P}_pumpe_2_behalter_aufgefullt").state == "unavailable"  # ohne Größe
 
 
+async def test_container_warning_without_estimate(hass: HomeAssistant, doser, devices: FakeDevices, freezer):
+    """Right after a refill there is no consumption yet: the repair notice must not say "about ? days"."""
+    await tick(hass, freezer, 91)
+    await call(hass, "number", "set_value", {"entity_id": f"number.{P}_pumpe_1_behaltergrosse", "value": 100})
+    device_id = dr.async_entries_for_config_entry(dr.async_get(hass), doser.entry_id)[0].id
+    await call(hass, DOMAIN, "set_container_remaining", {"device_id": device_id, "pump": 1, "ml": 5})
+    assert hass.states.get(f"sensor.{P}_pumpe_1_reicht_noch").state == "unknown"
+    issue = ir.async_get(hass).async_get_issue(DOMAIN, f"container_{doser.entry_id}_1")
+    assert issue is not None
+    assert issue.translation_key == "container_low_no_days"
+    assert "days" not in (issue.translation_placeholders or {})
+
+    devices.total[0] = 1055 + 20  # 2 ml in 2 days: now there is an estimate
+    await tick(hass, freezer, 2 * 86400)
+    issue = ir.async_get(hass).async_get_issue(DOMAIN, f"container_{doser.entry_id}_1")
+    assert issue is not None and issue.translation_key == "container_low"
+    assert issue.translation_placeholders is not None and issue.translation_placeholders["days"] == "3"
+
+
 async def test_set_container_remaining_and_push(hass: HomeAssistant, doser, devices: FakeDevices, freezer):
     """Behälter nur teilweise gefüllt: Restmenge setzen; Push einmal unter der Schwelle, neu erst nach Auffüllen."""
     pushes: list[dict] = []

@@ -1084,13 +1084,10 @@ class ChihirosDoser(ChihirosDevice):
                     issue,
                     is_fixable=False,
                     severity=ir.IssueSeverity.WARNING,
-                    translation_key="container_low",
-                    translation_placeholders={
-                        "name": self.name,
-                        "pump": str(n),
-                        "ml": f"{left:.0f}",
-                        "days": "?" if days is None else str(days),
-                    },
+                    # Without an estimate (no consumption since the refill yet) a text without days.
+                    translation_key="container_low" if days is not None else "container_low_no_days",
+                    translation_placeholders={"name": self.name, "pump": str(n), "ml": f"{left:.0f}"}
+                    | ({"days": str(days)} if days is not None else {}),
                 )
             else:
                 ir.async_delete_issue(self.hass, DOMAIN, issue)

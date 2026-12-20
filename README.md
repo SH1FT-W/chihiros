@@ -94,7 +94,7 @@ Entity IDs start with the device name, for new devices the Bluetooth name (for e
 |:--|:--|
 | Dose pump, Dose volume | Dose now with the set volume |
 | Today, Total | Counters from the pump, every 30 minutes and after every dose |
-| Container size, Container refilled, Remaining, Lasts | Container level and how many days it lasts. Push when it runs low, repair notice below 10 %. |
+| Container size, Container refilled, Remaining, Lasts | Container level and how many days it lasts. Push when it runs low, repair notice below 10 % or when it lasts 5 days or less. |
 | Program | The dosing program the pump runs by itself |
 | Active, Catch up missed doses | Per channel, plus the pump's Dosing delay |
 

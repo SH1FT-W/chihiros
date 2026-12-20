@@ -275,15 +275,15 @@
       "fields": {
         "red": {
           "name": "Rood",
-          "description": "%"
+          "description": "0 tot 100 %. Weglaten om het kanaal te laten zoals het is."
         },
         "green": {
           "name": "Groen",
-          "description": "%"
+          "description": "0 tot 100 %. Weglaten om het kanaal te laten zoals het is."
         },
         "blue": {
           "name": "Blauw",
-          "description": "%"
+          "description": "0 tot 100 %. Weglaten om het kanaal te laten zoals het is."
         },
         "transition": {
           "name": "Overgang",
@@ -291,11 +291,11 @@
         },
         "white": {
           "name": "Wit",
-          "description": "%"
+          "description": "0 tot 100 %. Weglaten om het kanaal te laten zoals het is."
         },
         "warm": {
           "name": "Warmwit",
-          "description": "%"
+          "description": "0 tot 100 %. Weglaten om het kanaal te laten zoals het is."
         }
       }
     },
@@ -482,6 +482,10 @@
     "container_low": {
       "title": "{name}: reservoir van pomp {pump} bijna leeg",
       "description": "Nog ongeveer {ml} ml in het reservoir van pomp {pump} (ongeveer {days} dagen). Druk na het bijvullen op \"Pomp {pump} reservoir bijgevuld\" en deze melding verdwijnt."
+    },
+    "container_low_no_days": {
+      "title": "{name}: reservoir van pomp {pump} bijna leeg",
+      "description": "Nog ongeveer {ml} ml in het reservoir van pomp {pump}. Druk na het bijvullen op \"Pomp {pump} reservoir bijgevuld\" en deze melding verdwijnt."
     }
   },
   "options": {
@@ -506,6 +510,25 @@
         "white": "Wit (1 kanaal)",
         "rgb": "RGB (3 kanalen)",
         "wrgb": "WRGB (4 kanalen)"
+      }
+    },
+    "mode": {
+      "options": {
+        "daily": "Dagelijks op vaste tijden",
+        "once": "Eenmalig",
+        "timer": "Timer",
+        "spread": "Gespreid over een tijdvenster"
+      }
+    },
+    "weekday": {
+      "options": {
+        "mon": "Maandag",
+        "tue": "Dinsdag",
+        "wed": "Woensdag",
+        "thu": "Donderdag",
+        "fri": "Vrijdag",
+        "sat": "Zaterdag",
+        "sun": "Zondag"
       }
     }
   }

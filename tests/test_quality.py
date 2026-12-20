@@ -2,11 +2,16 @@
 
 from __future__ import annotations
 
+import json
+from pathlib import Path
+
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
-from homeassistant.helpers import entity_registry as er, issue_registry as ir
+from homeassistant.helpers import entity_registry as er, issue_registry as ir, selector
+import yaml
 
 from custom_components.chihiros.const import DOMAIN
+from custom_components.chihiros.coordinator import ChihirosDoser
 from custom_components.chihiros.diagnostics import async_get_config_entry_diagnostics
 
 from .conftest import DOSER_ADDR, LIGHT_ADDR, FakeDevices, doser_entry
@@ -68,3 +73,21 @@ async def test_remove_entry_deletes_issues(hass: HomeAssistant, devices: FakeDev
     assert await hass.config_entries.async_remove(entry.entry_id)
     await hass.async_block_till_done()
     assert ir.async_get(hass).async_get_issue(DOMAIN, f"container_{entry.entry_id}_1") is None
+
+
+def test_services_yaml_matches_code():
+    """Pump fields list only pumps (filter = the pump's model) and every translated select option has a text."""
+    base = Path(__file__).parent.parent / "custom_components" / "chihiros"
+    services = yaml.safe_load((base / "services.yaml").read_text(encoding="utf-8"))
+    strings = json.loads((base / "strings.json").read_text(encoding="utf-8"))
+    pump_fields = 0
+    for service in services.values():
+        for field in service.get("fields", {}).values():
+            sel = selector.validate_selector(field["selector"])
+            if "device" in sel and field is not services["send_raw"]["fields"]["device_id"]:
+                assert sel["device"]["filter"] == [{"integration": DOMAIN, "model": ChihirosDoser.model_name}]
+                pump_fields += 1
+            if key := sel.get("select", {}).get("translation_key"):
+                assert set(sel["select"]["options"]) == set(strings["selector"][key]["options"])
+    assert pump_fields == 6
+    assert services["send_raw"]["fields"]["device_id"]["selector"]["device"] == {"integration": DOMAIN}
