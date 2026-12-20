@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Setup explains its question:** the number of pump channels and the lamp on a Commander 1 now have a short hint below the field.
+
 - **Low container push in your language:** the push message when a pump's container runs low was always German. It now follows the language of Home Assistant (English and German; other languages get English).
 
 - **Wrong input is reported as such:** a wrong pump channel, an unknown lamp channel, an invalid schedule or dosing program and similar mistakes now count as invalid input. Home Assistant shows the message without writing a stack trace to the log. An action on a device whose entry is disabled or failed to load now says so, instead of claiming the device is not a Chihiros device.

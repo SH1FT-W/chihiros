@@ -7,6 +7,10 @@
         "data": {
           "pump_count": "Anzahl Pumpenkanäle",
           "device_type": "Angeschlossene Lampe"
+        },
+        "data_description": {
+          "pump_count": "Wie viele Pumpenköpfe die Dosierpumpe hat (1 bis 8). Lässt sich später unter Neu konfigurieren ändern.",
+          "device_type": "Welche Lampe am Commander 1 hängt. Davon hängen die Kanäle in Home Assistant ab."
         }
       },
       "user": {
@@ -15,12 +19,19 @@
           "address": "Gerät",
           "pump_count": "Anzahl Pumpenkanäle (nur Dosierpumpe)",
           "device_type": "Angeschlossene Lampe (nur Commander 1)"
+        },
+        "data_description": {
+          "pump_count": "Wie viele Pumpenköpfe die Dosierpumpe hat (1 bis 8). Lässt sich später unter Neu konfigurieren ändern.",
+          "device_type": "Welche Lampe am Commander 1 hängt. Davon hängen die Kanäle in Home Assistant ab."
         }
       },
       "reconfigure": {
         "description": "Anzahl der Pumpenkanäle von {name} ändern. Entitäten nicht mehr genutzter Kanäle werden entfernt.",
         "data": {
           "pump_count": "Anzahl Pumpenkanäle"
+        },
+        "data_description": {
+          "pump_count": "Wie viele Pumpenköpfe die Dosierpumpe hat (1 bis 8)."
         }
       }
     },

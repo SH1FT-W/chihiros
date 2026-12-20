@@ -7,6 +7,10 @@
         "data": {
           "pump_count": "Number of pump channels",
           "device_type": "Connected lamp"
+        },
+        "data_description": {
+          "pump_count": "How many pump heads the dosing pump has (1 to 8). You can change it later under Reconfigure.",
+          "device_type": "Which lamp is connected to the Commander 1. It decides the channels in Home Assistant."
         }
       },
       "user": {
@@ -15,12 +19,19 @@
           "address": "Device",
           "pump_count": "Number of pump channels (dosing pump only)",
           "device_type": "Connected lamp (Commander 1 only)"
+        },
+        "data_description": {
+          "pump_count": "How many pump heads the dosing pump has (1 to 8). You can change it later under Reconfigure.",
+          "device_type": "Which lamp is connected to the Commander 1. It decides the channels in Home Assistant."
         }
       },
       "reconfigure": {
         "description": "Change the number of pump channels of {name}. Entities of channels that are no longer used are removed.",
         "data": {
           "pump_count": "Number of pump channels"
+        },
+        "data_description": {
+          "pump_count": "How many pump heads the dosing pump has (1 to 8)."
         }
       }
     },
