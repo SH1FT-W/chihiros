@@ -119,7 +119,7 @@ async def test_timeout(hass: HomeAssistant, link):
     with (
         patch.object(ble, "establish_connection", AsyncMock(return_value=client)),
         patch.object(ble, "OP_TIMEOUT", 0.05),
-        pytest.raises(ble.ChihirosUnavailable, match="^timed out after"),
+        pytest.raises(ble.ChihirosUnavailable, match=r"^timed out after"),
     ):
         await lk.send([b"x"], wait=0)
     assert not lk.connected
@@ -152,7 +152,7 @@ async def test_not_seen_and_missing_char(hass: HomeAssistant, link):
     client = make_client(write_uuid="0000ffff-0000-1000-8000-00805f9b34fb")
     with (
         patch.object(ble, "establish_connection", AsyncMock(return_value=client)),
-        pytest.raises(ble.ChihirosUnavailable, match="^write characteristic missing$"),
+        pytest.raises(ble.ChihirosUnavailable, match=r"^write characteristic missing$"),
     ):
         await lk.send([b"x"], wait=0)
 
