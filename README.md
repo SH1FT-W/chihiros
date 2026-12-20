@@ -78,7 +78,7 @@ Two old entities stay behind as "no longer provided" (`…_last_notification` an
 <a id="entities"></a>
 ## Entities
 
-Entity IDs start with the device name, for new devices the Bluetooth name (for example `light.dyncrgp…`). Names are in English and German.
+Entity IDs start with the device name, for new devices the Bluetooth name (for example `light.dyncrgp…`). Names are in English, German, French, Dutch, Spanish, Italian and Simplified Chinese.
 
 | Lamp | Shows |
 |:--|:--|

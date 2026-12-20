@@ -1,0 +1,512 @@
+{
+  "config": {
+    "flow_title": "{name}",
+    "step": {
+      "confirm": {
+        "description": "要设置 {name} 吗？",
+        "data": {
+          "pump_count": "泵通道数量",
+          "device_type": "已连接的灯具"
+        },
+        "data_description": {
+          "pump_count": "加液泵有多少个泵头（1 到 8）。之后可在“重新配置”中更改。",
+          "device_type": "连接到 Commander 1 的灯具类型，决定其在 Home Assistant 中的通道。"
+        }
+      },
+      "user": {
+        "title": "选择 Chihiros 设备",
+        "data": {
+          "address": "设备",
+          "pump_count": "泵通道数量（仅限加液泵）",
+          "device_type": "已连接的灯具（仅限 Commander 1）"
+        },
+        "data_description": {
+          "pump_count": "加液泵有多少个泵头（1 到 8）。之后可在“重新配置”中更改。",
+          "device_type": "连接到 Commander 1 的灯具类型，决定其在 Home Assistant 中的通道。"
+        }
+      },
+      "reconfigure": {
+        "description": "更改 {name} 的泵通道数量。不再使用的通道的实体将被移除。",
+        "data": {
+          "pump_count": "泵通道数量"
+        },
+        "data_description": {
+          "pump_count": "加液泵有多少个泵头（1 到 8）。"
+        }
+      }
+    },
+    "abort": {
+      "already_configured": "此设备已设置。",
+      "no_devices_found": "蓝牙范围内没有受支持的 Chihiros 设备。",
+      "not_supported": "不支持此 Chihiros 设备（仅支持 LED 灯和加液泵）。",
+      "address_mismatch": "该蓝牙名称属于另一台设备（其 MAC 地址与所填地址不符）。",
+      "reconfigure_successful": "设置已保存。",
+      "nothing_to_reconfigure": "此灯具没有可重新配置的内容。"
+    }
+  },
+  "entity": {
+    "light": {
+      "light": {
+        "state_attributes": {
+          "auto_mode": {
+            "name": "自动模式"
+          },
+          "channels": {
+            "name": "通道"
+          }
+        }
+      }
+    },
+    "switch": {
+      "auto_mode": {
+        "name": "自动模式"
+      },
+      "sun_on": {
+        "name": "日照循环"
+      },
+      "acclim_on": {
+        "name": "适应期"
+      },
+      "dosing_delay": {
+        "name": "加液延迟"
+      },
+      "pump_active": {
+        "name": "泵 {pump} 已启用"
+      },
+      "pump_compensate": {
+        "name": "泵 {pump} 补加错过的剂量"
+      }
+    },
+    "number": {
+      "red": {
+        "name": "红色"
+      },
+      "green": {
+        "name": "绿色"
+      },
+      "blue": {
+        "name": "蓝色"
+      },
+      "dose_volume": {
+        "name": "泵 {pump} 加液量"
+      },
+      "feed_minutes": {
+        "name": "喂食灯时长"
+      },
+      "sun_ramp": {
+        "name": "日照循环渐变时长"
+      },
+      "acclim_start": {
+        "name": "适应期起始亮度"
+      },
+      "acclim_weeks": {
+        "name": "适应期时长（周）"
+      },
+      "capacity": {
+        "name": "泵 {pump} 容器容量"
+      },
+      "white": {
+        "name": "白色"
+      },
+      "warm": {
+        "name": "暖白色"
+      }
+    },
+    "button": {
+      "dose": {
+        "name": "泵 {pump} 加液"
+      },
+      "feed": {
+        "name": "喂食灯"
+      },
+      "refill": {
+        "name": "泵 {pump} 容器已补充"
+      }
+    },
+    "binary_sensor": {
+      "reachable": {
+        "name": "可连接"
+      }
+    },
+    "sensor": {
+      "firmware_version": {
+        "name": "固件"
+      },
+      "signal": {
+        "name": "信号强度"
+      },
+      "last_contact": {
+        "name": "上次联系"
+      },
+      "schedule_points": {
+        "name": "每日计划"
+      },
+      "device_today": {
+        "name": "泵 {pump} 今日"
+      },
+      "device_total": {
+        "name": "泵 {pump} 累计"
+      },
+      "ha_today": {
+        "name": "泵 {pump} 今日（经 HA）"
+      },
+      "ha_total": {
+        "name": "泵 {pump} 累计（经 HA）"
+      },
+      "ha_cycles": {
+        "name": "泵 {pump} 加液次数（经 HA）"
+      },
+      "last_calibration": {
+        "name": "泵 {pump} 上次校准"
+      },
+      "feeding_until": {
+        "name": "喂食灯持续至"
+      },
+      "remaining": {
+        "name": "泵 {pump} 剩余量"
+      },
+      "days_left": {
+        "name": "泵 {pump} 可用时长"
+      },
+      "plan": {
+        "name": "泵 {pump} 程序",
+        "state": {
+          "none": "无程序",
+          "daily": "每日",
+          "once": "一次",
+          "timer": "定时",
+          "spread": "分散"
+        }
+      },
+      "fan_rpm": {
+        "name": "风扇转速"
+      },
+      "fan_temperature_celsius": {
+        "name": "温度"
+      }
+    },
+    "time": {
+      "sun_earliest": {
+        "name": "日照循环最早开启"
+      },
+      "sun_latest": {
+        "name": "日照循环最晚关闭"
+      }
+    },
+    "select": {
+      "scene": {
+        "name": "场景",
+        "state": {
+          "red": "红色（红色植物）",
+          "green": "绿色",
+          "buce": "Buce（Bucephalandra）",
+          "fish": "鱼",
+          "shrimp": "虾",
+          "all": "全部",
+          "schedule": "每日计划"
+        }
+      }
+    },
+    "fan": {
+      "fan": {
+        "name": "风扇",
+        "state_attributes": {
+          "preset_mode": {
+            "state": {
+              "auto": "自动（按温度）",
+              "manual": "手动"
+            }
+          }
+        }
+      }
+    }
+  },
+  "exceptions": {
+    "unreachable": {
+      "message": "无法连接 {name}：{error}"
+    },
+    "bad_points": {
+      "message": "计划无效：需要 2 到 {max} 个时间点，每个时间只能出现一次。"
+    },
+    "bad_pump": {
+      "message": "此泵只有 {count} 个通道。"
+    },
+    "no_doser": {
+      "message": "所选设备不是 Chihiros 加液泵。"
+    },
+    "bad_weekday_schedule": {
+      "message": "星期计划无效：每个星期几只能设置一次，日落须晚于日出，最多 7 项。"
+    },
+    "bad_plan": {
+      "message": "加液程序无效：{error}"
+    },
+    "spread_fields": {
+      "message": "分散模式需要 start、duration、count 和 daily_ml。"
+    },
+    "no_device": {
+      "message": "所选设备不是 Chihiros 设备。"
+    },
+    "not_loaded": {
+      "message": "{name} 当前未加载（已禁用或设置失败）。请在“设置 > 设备与服务”中检查。"
+    },
+    "push_low_title": {
+      "message": "{name}：泵 {pump} 即将用完"
+    },
+    "push_low_message": {
+      "message": "{capacity} ml 中约剩 {ml} ml。请补充后按下“泵 {pump} 容器已补充”。"
+    },
+    "push_low_message_days": {
+      "message": "{capacity} ml 中约剩 {ml} ml（约可用 {days} 天）。请补充后按下“泵 {pump} 容器已补充”。"
+    },
+    "no_capacity": {
+      "message": "请先设置泵 {pump} 的容器容量。"
+    },
+    "unknown_channel": {
+      "message": "此灯具没有通道 {channel}。可用通道：{channels}。"
+    },
+    "lite_every_day": {
+      "message": "此控制器不支持按星期选择：请对每天使用同一设置。"
+    }
+  },
+  "services": {
+    "set_channels": {
+      "name": "设置通道",
+      "description": "直接以百分比设置灯具的通道，与应用中的滑块相同。未指定的通道保持不变。",
+      "fields": {
+        "red": {
+          "name": "红色",
+          "description": "%"
+        },
+        "green": {
+          "name": "绿色",
+          "description": "%"
+        },
+        "blue": {
+          "name": "蓝色",
+          "description": "%"
+        },
+        "transition": {
+          "name": "渐变",
+          "description": "时长，单位为秒。"
+        },
+        "white": {
+          "name": "白色",
+          "description": "%"
+        },
+        "warm": {
+          "name": "暖白色",
+          "description": "%"
+        }
+      }
+    },
+    "set_auto_curve": {
+      "name": "设置每日计划",
+      "description": "将每日计划（自动模式）写入灯具：由时间和所有通道的百分比组成的时间点。灯具会自行在各点之间渐变，无需 Home Assistant 即可运行。",
+      "fields": {
+        "points": {
+          "name": "时间点",
+          "description": "由时间（HH:MM）、红、绿、蓝、白、暖白（0 到 100，与灯具一致）组成的列表。2 到 16 个时间点。"
+        },
+        "activate": {
+          "name": "切换到自动",
+          "description": "立即启动该计划。"
+        }
+      }
+    },
+    "dose": {
+      "name": "加液",
+      "description": "在某个通道上加液一次。",
+      "fields": {
+        "device_id": {
+          "name": "加液泵",
+          "description": "泵设备。"
+        },
+        "pump": {
+          "name": "通道",
+          "description": "泵通道 1 到 8。"
+        },
+        "ml": {
+          "name": "用量",
+          "description": "单位为 ml；留空则使用已配置的加液量。"
+        }
+      }
+    },
+    "calibrate_pump": {
+      "name": "校准泵",
+      "description": "先按指定秒数进行测试运行并收集液体，然后输入实测用量。",
+      "fields": {
+        "device_id": {
+          "name": "加液泵",
+          "description": "泵设备。"
+        },
+        "pump": {
+          "name": "通道",
+          "description": "泵通道 1 到 8。"
+        },
+        "seconds": {
+          "name": "秒数",
+          "description": "测试运行时长。"
+        },
+        "measured_ml": {
+          "name": "实测用量",
+          "description": "收集到的用量，单位为 ml。"
+        }
+      }
+    },
+    "set_dosing_program": {
+      "name": "设置加液程序",
+      "description": "每日程序：每个时间点的用量。泵会自行加液。",
+      "fields": {
+        "device_id": {
+          "name": "加液泵",
+          "description": "泵设备。"
+        },
+        "pump": {
+          "name": "通道",
+          "description": "泵通道 1 到 8。"
+        },
+        "times": {
+          "name": "时间",
+          "description": "HH:MM 列表。"
+        },
+        "ml": {
+          "name": "每次用量",
+          "description": "ml"
+        },
+        "mode": {
+          "name": "类型",
+          "description": "daily, once, timer or spread（泵会将每日用量分散到一个时间窗口内）。"
+        },
+        "weekdays": {
+          "name": "星期",
+          "description": "mon … sun；留空则每天。"
+        },
+        "doses": {
+          "name": "加液项",
+          "description": "由时间（HH:MM）和 ml 组成的列表。"
+        },
+        "start": {
+          "name": "开始（分散）",
+          "description": "时间窗口开始。"
+        },
+        "duration": {
+          "name": "时长（分散）",
+          "description": "时间窗口长度，单位为分钟。"
+        },
+        "count": {
+          "name": "加液次数（分散）",
+          "description": "将每日用量分成多少次加液。"
+        },
+        "daily_ml": {
+          "name": "每日用量（分散）",
+          "description": "每天的 ml 数。"
+        }
+      }
+    },
+    "clear_dosing_program": {
+      "name": "清除加液程序",
+      "description": "清除某个通道的程序。",
+      "fields": {
+        "device_id": {
+          "name": "加液泵",
+          "description": "泵设备。"
+        },
+        "pump": {
+          "name": "通道",
+          "description": "泵通道 1 到 8。"
+        }
+      }
+    },
+    "reset_pump_totals": {
+      "name": "重置计数器",
+      "description": "重置泵中某个通道的累计计数器。",
+      "fields": {
+        "device_id": {
+          "name": "加液泵",
+          "description": "泵设备。"
+        },
+        "pump": {
+          "name": "通道",
+          "description": "泵通道 1 到 8。"
+        }
+      }
+    },
+    "set_weekday_schedule": {
+      "name": "星期计划",
+      "description": "与应用相同：最多 7 项设置，包含日出、日落、渐变和星期。每个星期几只能设置一次。将替换时间点计划并开启自动模式。",
+      "fields": {
+        "settings": {
+          "name": "设置",
+          "description": "由星期（mon…sun，留空为全部）、日出、日落（HH:MM）、渐变（分钟）、红、绿、蓝、白、暖白（0 到 100）组成的列表。"
+        }
+      }
+    },
+    "send_raw": {
+      "name": "发送原始命令（诊断）",
+      "description": "将命令原样发送到设备并返回其通知。仅用于故障排查。",
+      "fields": {
+        "device_id": {
+          "name": "设备",
+          "description": "灯具或泵。"
+        },
+        "frames": {
+          "name": "命令",
+          "description": "包含 cmd, mode and params（字节 0 到 255）的命令列表。"
+        },
+        "wait": {
+          "name": "等待",
+          "description": "等待通知的秒数。"
+        }
+      }
+    },
+    "set_container_remaining": {
+      "name": "设置容器余量",
+      "description": "设置容器当前的液量（例如只装了一部分）。之后从此值继续计数。",
+      "fields": {
+        "device_id": {
+          "name": "加液泵",
+          "description": "泵设备。"
+        },
+        "pump": {
+          "name": "通道",
+          "description": "泵通道 1 到 8。"
+        },
+        "ml": {
+          "name": "用量",
+          "description": "当前容量，单位为 ml（不超过容器容量）。"
+        }
+      }
+    }
+  },
+  "issues": {
+    "container_low": {
+      "title": "{name}：泵 {pump} 的容器即将用完",
+      "description": "泵 {pump} 的容器中约剩 {ml} ml（约可用 {days} 天）。补充后按下“泵 {pump} 容器已补充”，此通知即会消失。"
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "通知",
+        "description": "当容器低于阈值时发送推送消息，每个泵只发送一次，补充后才会再次发送。将服务留空即可关闭。",
+        "data": {
+          "notify_service": "通知服务",
+          "notify_percent": "低于以下比例时通知"
+        },
+        "data_description": {
+          "notify_service": "例如手机的 Companion 应用（notify.mobile_app_…）。",
+          "notify_percent": "占容器容量的比例。"
+        }
+      }
+    }
+  },
+  "selector": {
+    "device_type": {
+      "options": {
+        "white": "白光（1 个通道）",
+        "rgb": "RGB（3 个通道）",
+        "wrgb": "WRGB（4 个通道）"
+      }
+    }
+  }
+}

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **More languages:** names, setup, actions, repairs and the low container push are now also in French, Dutch, Spanish, Italian and Simplified Chinese.
+- **Diagnostics log in English:** the recent events in the diagnostics download (for example "pump 1: 2.0 ml dosed" or "no longer seen by any Bluetooth adapter or proxy") were German. They are English now, so they read the same in every bug report.
+- **Low container push ends with the integration:** a push that is still being sent when the integration is unloaded or reloaded is now stopped with it instead of running on.
+
 ## 26.12.2 – 20.12.2026
 
 - **Low container push in your language:** the push message when a pump's container runs low was always German. It now follows the language of Home Assistant (English and German; other languages get English).

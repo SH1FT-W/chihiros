@@ -1,0 +1,512 @@
+{
+  "config": {
+    "flow_title": "{name}",
+    "step": {
+      "confirm": {
+        "description": "{name} instellen?",
+        "data": {
+          "pump_count": "Aantal pompkanalen",
+          "device_type": "Aangesloten lamp"
+        },
+        "data_description": {
+          "pump_count": "Hoeveel pompkoppen de doseerpomp heeft (1 tot 8). Je kunt dit later wijzigen via Opnieuw configureren.",
+          "device_type": "Welke lamp is aangesloten op de Commander 1. Dit bepaalt de kanalen in Home Assistant."
+        }
+      },
+      "user": {
+        "title": "Kies een Chihiros-apparaat",
+        "data": {
+          "address": "Apparaat",
+          "pump_count": "Aantal pompkanalen (alleen doseerpomp)",
+          "device_type": "Aangesloten lamp (alleen Commander 1)"
+        },
+        "data_description": {
+          "pump_count": "Hoeveel pompkoppen de doseerpomp heeft (1 tot 8). Je kunt dit later wijzigen via Opnieuw configureren.",
+          "device_type": "Welke lamp is aangesloten op de Commander 1. Dit bepaalt de kanalen in Home Assistant."
+        }
+      },
+      "reconfigure": {
+        "description": "Wijzig het aantal pompkanalen van {name}. Entiteiten van kanalen die niet meer worden gebruikt, worden verwijderd.",
+        "data": {
+          "pump_count": "Aantal pompkanalen"
+        },
+        "data_description": {
+          "pump_count": "Hoeveel pompkoppen de doseerpomp heeft (1 tot 8)."
+        }
+      }
+    },
+    "abort": {
+      "already_configured": "Dit apparaat is al ingesteld.",
+      "no_devices_found": "Geen ondersteund Chihiros-apparaat binnen Bluetooth-bereik.",
+      "not_supported": "Dit Chihiros-apparaat wordt niet ondersteund (alleen ledlampen en doseerpomp).",
+      "address_mismatch": "De Bluetooth-naam hoort bij een ander apparaat (het MAC-adres komt niet overeen met het adres).",
+      "reconfigure_successful": "Instellingen opgeslagen.",
+      "nothing_to_reconfigure": "Deze lamp heeft niets om opnieuw te configureren."
+    }
+  },
+  "entity": {
+    "light": {
+      "light": {
+        "state_attributes": {
+          "auto_mode": {
+            "name": "Automatische modus"
+          },
+          "channels": {
+            "name": "Kanalen"
+          }
+        }
+      }
+    },
+    "switch": {
+      "auto_mode": {
+        "name": "Automatische modus"
+      },
+      "sun_on": {
+        "name": "Zonnecyclus"
+      },
+      "acclim_on": {
+        "name": "Acclimatisatie"
+      },
+      "dosing_delay": {
+        "name": "Doseervertraging"
+      },
+      "pump_active": {
+        "name": "Pomp {pump} actief"
+      },
+      "pump_compensate": {
+        "name": "Pomp {pump} gemiste doseringen inhalen"
+      }
+    },
+    "number": {
+      "red": {
+        "name": "Rood"
+      },
+      "green": {
+        "name": "Groen"
+      },
+      "blue": {
+        "name": "Blauw"
+      },
+      "dose_volume": {
+        "name": "Pomp {pump} doseervolume"
+      },
+      "feed_minutes": {
+        "name": "Duur voederlicht"
+      },
+      "sun_ramp": {
+        "name": "Zonnecyclus overgang"
+      },
+      "acclim_start": {
+        "name": "Acclimatisatie startsterkte"
+      },
+      "acclim_weeks": {
+        "name": "Acclimatisatieduur (weken)"
+      },
+      "capacity": {
+        "name": "Pomp {pump} reservoirgrootte"
+      },
+      "white": {
+        "name": "Wit"
+      },
+      "warm": {
+        "name": "Warmwit"
+      }
+    },
+    "button": {
+      "dose": {
+        "name": "Pomp {pump} doseren"
+      },
+      "feed": {
+        "name": "Voederlicht"
+      },
+      "refill": {
+        "name": "Pomp {pump} reservoir bijgevuld"
+      }
+    },
+    "binary_sensor": {
+      "reachable": {
+        "name": "Bereikbaar"
+      }
+    },
+    "sensor": {
+      "firmware_version": {
+        "name": "Firmware"
+      },
+      "signal": {
+        "name": "Signaalsterkte"
+      },
+      "last_contact": {
+        "name": "Laatste contact"
+      },
+      "schedule_points": {
+        "name": "Dagschema"
+      },
+      "device_today": {
+        "name": "Pomp {pump} vandaag"
+      },
+      "device_total": {
+        "name": "Pomp {pump} totaal"
+      },
+      "ha_today": {
+        "name": "Pomp {pump} vandaag via HA"
+      },
+      "ha_total": {
+        "name": "Pomp {pump} totaal via HA"
+      },
+      "ha_cycles": {
+        "name": "Pomp {pump} doseringen via HA"
+      },
+      "last_calibration": {
+        "name": "Pomp {pump} laatst gekalibreerd"
+      },
+      "feeding_until": {
+        "name": "Voederlicht tot"
+      },
+      "remaining": {
+        "name": "Pomp {pump} resterend"
+      },
+      "days_left": {
+        "name": "Pomp {pump} gaat mee"
+      },
+      "plan": {
+        "name": "Pomp {pump} programma",
+        "state": {
+          "none": "Geen programma",
+          "daily": "Dagelijks",
+          "once": "Eenmalig",
+          "timer": "Timer",
+          "spread": "Gespreid"
+        }
+      },
+      "fan_rpm": {
+        "name": "Ventilatorsnelheid"
+      },
+      "fan_temperature_celsius": {
+        "name": "Temperatuur"
+      }
+    },
+    "time": {
+      "sun_earliest": {
+        "name": "Zonnecyclus vroegst aan"
+      },
+      "sun_latest": {
+        "name": "Zonnecyclus laatst uit"
+      }
+    },
+    "select": {
+      "scene": {
+        "name": "Scène",
+        "state": {
+          "red": "Rood (rode planten)",
+          "green": "Groen",
+          "buce": "Buce (Bucephalandra)",
+          "fish": "Vissen",
+          "shrimp": "Garnalen",
+          "all": "Alles",
+          "schedule": "Dagschema"
+        }
+      }
+    },
+    "fan": {
+      "fan": {
+        "name": "Ventilator",
+        "state_attributes": {
+          "preset_mode": {
+            "state": {
+              "auto": "Automatisch (temperatuur)",
+              "manual": "Handmatig"
+            }
+          }
+        }
+      }
+    }
+  },
+  "exceptions": {
+    "unreachable": {
+      "message": "{name} onbereikbaar: {error}"
+    },
+    "bad_points": {
+      "message": "Ongeldig schema: 2 tot {max} punten, elk tijdstip slechts één keer."
+    },
+    "bad_pump": {
+      "message": "Deze pomp heeft maar {count} kanalen."
+    },
+    "no_doser": {
+      "message": "Het geselecteerde apparaat is geen Chihiros-doseerpomp."
+    },
+    "bad_weekday_schedule": {
+      "message": "Ongeldige weekdagschema's: elke weekdag één keer, zonsondergang na zonsopgang, maximaal 7."
+    },
+    "bad_plan": {
+      "message": "Ongeldig doseerprogramma: {error}"
+    },
+    "spread_fields": {
+      "message": "Gespreid vereist start, duration, count en daily_ml."
+    },
+    "no_device": {
+      "message": "Het geselecteerde apparaat is geen Chihiros-apparaat."
+    },
+    "not_loaded": {
+      "message": "{name} is momenteel niet geladen (uitgeschakeld of instellen mislukt). Controleer dit onder Instellingen > Apparaten & diensten."
+    },
+    "push_low_title": {
+      "message": "{name}: pomp {pump} bijna leeg"
+    },
+    "push_low_message": {
+      "message": "Nog ongeveer {ml} ml van {capacity} ml over. Vul het bij en druk daarna op \"Pomp {pump} reservoir bijgevuld\"."
+    },
+    "push_low_message_days": {
+      "message": "Nog ongeveer {ml} ml van {capacity} ml over (genoeg voor ongeveer {days} dagen). Vul het bij en druk daarna op \"Pomp {pump} reservoir bijgevuld\"."
+    },
+    "no_capacity": {
+      "message": "Stel eerst de reservoirgrootte van pomp {pump} in."
+    },
+    "unknown_channel": {
+      "message": "Deze lamp heeft geen kanaal {channel}. Beschikbaar: {channels}."
+    },
+    "lite_every_day": {
+      "message": "Deze controller heeft geen weekdagselectie: gebruik één instelling voor elke dag."
+    }
+  },
+  "services": {
+    "set_channels": {
+      "name": "Kanalen instellen",
+      "description": "Stelt de kanalen van de lamp direct in procenten in, zoals de schuifregelaars in de app. Niet opgegeven kanalen blijven ongewijzigd.",
+      "fields": {
+        "red": {
+          "name": "Rood",
+          "description": "%"
+        },
+        "green": {
+          "name": "Groen",
+          "description": "%"
+        },
+        "blue": {
+          "name": "Blauw",
+          "description": "%"
+        },
+        "transition": {
+          "name": "Overgang",
+          "description": "Duur in seconden."
+        },
+        "white": {
+          "name": "Wit",
+          "description": "%"
+        },
+        "warm": {
+          "name": "Warmwit",
+          "description": "%"
+        }
+      }
+    },
+    "set_auto_curve": {
+      "name": "Dagschema instellen",
+      "description": "Schrijft het dagschema (automatische modus) naar de lamp: punten met tijd en alle kanalen in %. De lamp regelt de overgang tussen de punten zelf en werkt zonder Home Assistant.",
+      "fields": {
+        "points": {
+          "name": "Punten",
+          "description": "Lijst met tijd (HH:MM), rood, groen, blauw, wit, warm (0 tot 100, afhankelijk van de kanalen van de lamp). 2 tot 16 punten."
+        },
+        "activate": {
+          "name": "Overschakelen naar automatisch",
+          "description": "Het schema direct starten."
+        }
+      }
+    },
+    "dose": {
+      "name": "Doseren",
+      "description": "Doseert eenmalig een hoeveelheid op een kanaal.",
+      "fields": {
+        "device_id": {
+          "name": "Doseerpomp",
+          "description": "Het pompapparaat."
+        },
+        "pump": {
+          "name": "Kanaal",
+          "description": "Pompkanaal 1 tot 8."
+        },
+        "ml": {
+          "name": "Hoeveelheid",
+          "description": "In ml; leeg = ingesteld doseervolume."
+        }
+      }
+    },
+    "calibrate_pump": {
+      "name": "Pomp kalibreren",
+      "description": "Start eerst een testrun met seconden en vang de vloeistof op. Voer daarna de gemeten hoeveelheid in.",
+      "fields": {
+        "device_id": {
+          "name": "Doseerpomp",
+          "description": "Het pompapparaat."
+        },
+        "pump": {
+          "name": "Kanaal",
+          "description": "Pompkanaal 1 tot 8."
+        },
+        "seconds": {
+          "name": "Seconden",
+          "description": "Duur van de testrun."
+        },
+        "measured_ml": {
+          "name": "Gemeten hoeveelheid",
+          "description": "Opgevangen hoeveelheid in ml."
+        }
+      }
+    },
+    "set_dosing_program": {
+      "name": "Doseerprogramma instellen",
+      "description": "Dagprogramma: de hoeveelheid op elk tijdstip. De pomp doseert zelfstandig.",
+      "fields": {
+        "device_id": {
+          "name": "Doseerpomp",
+          "description": "Het pompapparaat."
+        },
+        "pump": {
+          "name": "Kanaal",
+          "description": "Pompkanaal 1 tot 8."
+        },
+        "times": {
+          "name": "Tijden",
+          "description": "Lijst met HH:MM."
+        },
+        "ml": {
+          "name": "Hoeveelheid per tijdstip",
+          "description": "ml"
+        },
+        "mode": {
+          "name": "Type",
+          "description": "daily, once, timer or spread (de pomp verdeelt de dagelijkse hoeveelheid over een tijdvenster)."
+        },
+        "weekdays": {
+          "name": "Weekdagen",
+          "description": "mon … sun; leeg = elke dag."
+        },
+        "doses": {
+          "name": "Doseringen",
+          "description": "Lijst met tijd (HH:MM) en ml."
+        },
+        "start": {
+          "name": "Start (gespreid)",
+          "description": "Start van het tijdvenster."
+        },
+        "duration": {
+          "name": "Duur (gespreid)",
+          "description": "Lengte van het tijdvenster in minuten."
+        },
+        "count": {
+          "name": "Aantal doseringen (gespreid)",
+          "description": "In hoeveel doseringen de dagelijkse hoeveelheid wordt verdeeld."
+        },
+        "daily_ml": {
+          "name": "Dagelijkse hoeveelheid (gespreid)",
+          "description": "ml per dag."
+        }
+      }
+    },
+    "clear_dosing_program": {
+      "name": "Doseerprogramma wissen",
+      "description": "Wist het programma van een kanaal.",
+      "fields": {
+        "device_id": {
+          "name": "Doseerpomp",
+          "description": "Het pompapparaat."
+        },
+        "pump": {
+          "name": "Kanaal",
+          "description": "Pompkanaal 1 tot 8."
+        }
+      }
+    },
+    "reset_pump_totals": {
+      "name": "Tellers resetten",
+      "description": "Reset de totaalteller van een kanaal in de pomp.",
+      "fields": {
+        "device_id": {
+          "name": "Doseerpomp",
+          "description": "Het pompapparaat."
+        },
+        "pump": {
+          "name": "Kanaal",
+          "description": "Pompkanaal 1 tot 8."
+        }
+      }
+    },
+    "set_weekday_schedule": {
+      "name": "Weekdagschema's",
+      "description": "Zoals in de app: maximaal 7 instellingen met zonsopgang, zonsondergang, overgang en weekdagen. Elke weekdag één keer. Vervangt een puntenschema en schakelt automatisch in.",
+      "fields": {
+        "settings": {
+          "name": "Instellingen",
+          "description": "Lijst met weekdagen (mon…sun, leeg = alle), zonsopgang, zonsondergang (HH:MM), overgang (minuten), rood, groen, blauw, wit, warm (0 tot 100)."
+        }
+      }
+    },
+    "send_raw": {
+      "name": "Ruwe opdrachten verzenden (diagnose)",
+      "description": "Verstuurt opdrachten letterlijk naar het apparaat en geeft de meldingen ervan terug. Alleen voor probleemoplossing.",
+      "fields": {
+        "device_id": {
+          "name": "Apparaat",
+          "description": "Lamp of pomp."
+        },
+        "frames": {
+          "name": "Opdrachten",
+          "description": "Lijst met opdrachten met cmd, mode and params (bytes 0 tot 255)."
+        },
+        "wait": {
+          "name": "Wachten",
+          "description": "Seconden wachten op meldingen."
+        }
+      }
+    },
+    "set_container_remaining": {
+      "name": "Reservoirniveau instellen",
+      "description": "Stelt in hoeveel er nu in het reservoir zit (bijv. maar gedeeltelijk gevuld). Het tellen gaat vanaf hier verder.",
+      "fields": {
+        "device_id": {
+          "name": "Doseerpomp",
+          "description": "Het pompapparaat."
+        },
+        "pump": {
+          "name": "Kanaal",
+          "description": "Pompkanaal 1 tot 8."
+        },
+        "ml": {
+          "name": "Hoeveelheid",
+          "description": "Huidige inhoud in ml (maximaal de reservoirgrootte)."
+        }
+      }
+    }
+  },
+  "issues": {
+    "container_low": {
+      "title": "{name}: reservoir van pomp {pump} bijna leeg",
+      "description": "Nog ongeveer {ml} ml in het reservoir van pomp {pump} (ongeveer {days} dagen). Druk na het bijvullen op \"Pomp {pump} reservoir bijgevuld\" en deze melding verdwijnt."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Meldingen",
+        "description": "Pushbericht wanneer een reservoir onder de drempel komt, één keer per pomp en pas weer na het bijvullen. Laat de dienst leeg om dit uit te schakelen.",
+        "data": {
+          "notify_service": "Meldingsdienst",
+          "notify_percent": "Melden onder"
+        },
+        "data_description": {
+          "notify_service": "bijv. de Companion-app van je telefoon (notify.mobile_app_…).",
+          "notify_percent": "Aandeel van de reservoirgrootte."
+        }
+      }
+    }
+  },
+  "selector": {
+    "device_type": {
+      "options": {
+        "white": "Wit (1 kanaal)",
+        "rgb": "RGB (3 kanalen)",
+        "wrgb": "WRGB (4 kanalen)"
+      }
+    }
+  }
+}

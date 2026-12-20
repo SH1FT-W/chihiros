@@ -1,0 +1,512 @@
+{
+  "config": {
+    "flow_title": "{name}",
+    "step": {
+      "confirm": {
+        "description": "Configurare {name}?",
+        "data": {
+          "pump_count": "Numero di canali pompa",
+          "device_type": "Lampada collegata"
+        },
+        "data_description": {
+          "pump_count": "Quante testine ha la pompa dosatrice (da 1 a 8). Puoi modificarlo in seguito con Riconfigura.",
+          "device_type": "Quale lampada è collegata al Commander 1. Determina i canali in Home Assistant."
+        }
+      },
+      "user": {
+        "title": "Scegli un dispositivo Chihiros",
+        "data": {
+          "address": "Dispositivo",
+          "pump_count": "Numero di canali pompa (solo pompa dosatrice)",
+          "device_type": "Lampada collegata (solo Commander 1)"
+        },
+        "data_description": {
+          "pump_count": "Quante testine ha la pompa dosatrice (da 1 a 8). Puoi modificarlo in seguito con Riconfigura.",
+          "device_type": "Quale lampada è collegata al Commander 1. Determina i canali in Home Assistant."
+        }
+      },
+      "reconfigure": {
+        "description": "Modifica il numero di canali pompa di {name}. Le entità dei canali non più utilizzati vengono rimosse.",
+        "data": {
+          "pump_count": "Numero di canali pompa"
+        },
+        "data_description": {
+          "pump_count": "Quante testine ha la pompa dosatrice (da 1 a 8)."
+        }
+      }
+    },
+    "abort": {
+      "already_configured": "Il dispositivo è già configurato.",
+      "no_devices_found": "Nessun dispositivo Chihiros supportato nel raggio d'azione del Bluetooth.",
+      "not_supported": "Questo dispositivo Chihiros non è supportato (solo lampade LED e pompa dosatrice).",
+      "address_mismatch": "Il nome Bluetooth appartiene a un altro dispositivo (il suo MAC non corrisponde all'indirizzo).",
+      "reconfigure_successful": "Impostazioni salvate.",
+      "nothing_to_reconfigure": "Questa lampada non ha nulla da riconfigurare."
+    }
+  },
+  "entity": {
+    "light": {
+      "light": {
+        "state_attributes": {
+          "auto_mode": {
+            "name": "Modalità automatica"
+          },
+          "channels": {
+            "name": "Canali"
+          }
+        }
+      }
+    },
+    "switch": {
+      "auto_mode": {
+        "name": "Modalità automatica"
+      },
+      "sun_on": {
+        "name": "Ciclo solare"
+      },
+      "acclim_on": {
+        "name": "Acclimatazione"
+      },
+      "dosing_delay": {
+        "name": "Ritardo di dosaggio"
+      },
+      "pump_active": {
+        "name": "Pompa {pump} attiva"
+      },
+      "pump_compensate": {
+        "name": "Pompa {pump}: recupera dosi saltate"
+      }
+    },
+    "number": {
+      "red": {
+        "name": "Rosso"
+      },
+      "green": {
+        "name": "Verde"
+      },
+      "blue": {
+        "name": "Blu"
+      },
+      "dose_volume": {
+        "name": "Pompa {pump}: volume della dose"
+      },
+      "feed_minutes": {
+        "name": "Durata della luce di alimentazione"
+      },
+      "sun_ramp": {
+        "name": "Rampa del ciclo solare"
+      },
+      "acclim_start": {
+        "name": "Luminosità iniziale di acclimatazione"
+      },
+      "acclim_weeks": {
+        "name": "Durata dell'acclimatazione (settimane)"
+      },
+      "capacity": {
+        "name": "Pompa {pump}: capacità del contenitore"
+      },
+      "white": {
+        "name": "Bianco"
+      },
+      "warm": {
+        "name": "Bianco caldo"
+      }
+    },
+    "button": {
+      "dose": {
+        "name": "Dosa pompa {pump}"
+      },
+      "feed": {
+        "name": "Luce di alimentazione"
+      },
+      "refill": {
+        "name": "Pompa {pump}: contenitore riempito"
+      }
+    },
+    "binary_sensor": {
+      "reachable": {
+        "name": "Raggiungibile"
+      }
+    },
+    "sensor": {
+      "firmware_version": {
+        "name": "Firmware"
+      },
+      "signal": {
+        "name": "Intensità del segnale"
+      },
+      "last_contact": {
+        "name": "Ultimo contatto"
+      },
+      "schedule_points": {
+        "name": "Programma giornaliero"
+      },
+      "device_today": {
+        "name": "Pompa {pump}: oggi"
+      },
+      "device_total": {
+        "name": "Pompa {pump}: totale"
+      },
+      "ha_today": {
+        "name": "Pompa {pump}: oggi tramite HA"
+      },
+      "ha_total": {
+        "name": "Pompa {pump}: totale tramite HA"
+      },
+      "ha_cycles": {
+        "name": "Pompa {pump}: dosi tramite HA"
+      },
+      "last_calibration": {
+        "name": "Pompa {pump}: ultima calibrazione"
+      },
+      "feeding_until": {
+        "name": "Luce di alimentazione fino a"
+      },
+      "remaining": {
+        "name": "Pompa {pump}: rimanente"
+      },
+      "days_left": {
+        "name": "Pompa {pump}: autonomia"
+      },
+      "plan": {
+        "name": "Pompa {pump}: programma",
+        "state": {
+          "none": "Nessun programma",
+          "daily": "Giornaliero",
+          "once": "Una volta",
+          "timer": "Timer",
+          "spread": "Distribuito"
+        }
+      },
+      "fan_rpm": {
+        "name": "Velocità della ventola"
+      },
+      "fan_temperature_celsius": {
+        "name": "Temperatura"
+      }
+    },
+    "time": {
+      "sun_earliest": {
+        "name": "Ciclo solare: accensione più anticipata"
+      },
+      "sun_latest": {
+        "name": "Ciclo solare: spegnimento più tardivo"
+      }
+    },
+    "select": {
+      "scene": {
+        "name": "Scena",
+        "state": {
+          "red": "Rosso (piante rosse)",
+          "green": "Verde",
+          "buce": "Buce (Bucephalandra)",
+          "fish": "Pesci",
+          "shrimp": "Gamberetti",
+          "all": "Tutto",
+          "schedule": "Programma giornaliero"
+        }
+      }
+    },
+    "fan": {
+      "fan": {
+        "name": "Ventola",
+        "state_attributes": {
+          "preset_mode": {
+            "state": {
+              "auto": "Automatico (temperatura)",
+              "manual": "Manuale"
+            }
+          }
+        }
+      }
+    }
+  },
+  "exceptions": {
+    "unreachable": {
+      "message": "{name} non raggiungibile: {error}"
+    },
+    "bad_points": {
+      "message": "Programma non valido: da 2 a {max} punti, ogni orario una sola volta."
+    },
+    "bad_pump": {
+      "message": "Questa pompa ha solo {count} canali."
+    },
+    "no_doser": {
+      "message": "Il dispositivo selezionato non è una pompa dosatrice Chihiros."
+    },
+    "bad_weekday_schedule": {
+      "message": "Programmi per giorno della settimana non validi: ogni giorno una sola volta, tramonto dopo l'alba, al massimo 7."
+    },
+    "bad_plan": {
+      "message": "Programma di dosaggio non valido: {error}"
+    },
+    "spread_fields": {
+      "message": "Distribuito richiede start, duration, count e daily_ml."
+    },
+    "no_device": {
+      "message": "Il dispositivo selezionato non è un dispositivo Chihiros."
+    },
+    "not_loaded": {
+      "message": "{name} al momento non è caricato (disattivato o configurazione non riuscita). Controlla in Impostazioni > Dispositivi e servizi."
+    },
+    "push_low_title": {
+      "message": "{name}: pompa {pump} quasi vuota"
+    },
+    "push_low_message": {
+      "message": "Restano circa {ml} ml su {capacity} ml. Riempilo e poi premi «Pompa {pump}: contenitore riempito»."
+    },
+    "push_low_message_days": {
+      "message": "Restano circa {ml} ml su {capacity} ml (autonomia di circa {days} giorni). Riempilo e poi premi «Pompa {pump}: contenitore riempito»."
+    },
+    "no_capacity": {
+      "message": "Imposta prima la capacità del contenitore della pompa {pump}."
+    },
+    "unknown_channel": {
+      "message": "Questa lampada non ha il canale {channel}. Disponibili: {channels}."
+    },
+    "lite_every_day": {
+      "message": "Questo controller non permette di scegliere il giorno della settimana: usa un'unica impostazione per tutti i giorni."
+    }
+  },
+  "services": {
+    "set_channels": {
+      "name": "Imposta canali",
+      "description": "Imposta direttamente i canali della lampada in percentuale, come i cursori nell'app. I canali non indicati restano invariati.",
+      "fields": {
+        "red": {
+          "name": "Rosso",
+          "description": "%"
+        },
+        "green": {
+          "name": "Verde",
+          "description": "%"
+        },
+        "blue": {
+          "name": "Blu",
+          "description": "%"
+        },
+        "transition": {
+          "name": "Transizione",
+          "description": "Durata in secondi."
+        },
+        "white": {
+          "name": "Bianco",
+          "description": "%"
+        },
+        "warm": {
+          "name": "Bianco caldo",
+          "description": "%"
+        }
+      }
+    },
+    "set_auto_curve": {
+      "name": "Imposta programma giornaliero",
+      "description": "Scrive nella lampada il programma giornaliero (modalità automatica): punti con orario e tutti i canali in %. La lampada esegue da sola le transizioni e funziona senza Home Assistant.",
+      "fields": {
+        "points": {
+          "name": "Punti",
+          "description": "Elenco di orario (HH:MM), rosso, verde, blu, bianco, caldo (0-100, come li ha la lampada). Da 2 a 16 punti."
+        },
+        "activate": {
+          "name": "Passa ad automatico",
+          "description": "Avvia subito il programma."
+        }
+      }
+    },
+    "dose": {
+      "name": "Dosa",
+      "description": "Dosa una quantità una volta su un canale.",
+      "fields": {
+        "device_id": {
+          "name": "Pompa dosatrice",
+          "description": "Il dispositivo della pompa."
+        },
+        "pump": {
+          "name": "Canale",
+          "description": "Canale pompa 1-8."
+        },
+        "ml": {
+          "name": "Quantità",
+          "description": "In ml; vuoto = volume della dose configurato."
+        }
+      }
+    },
+    "calibrate_pump": {
+      "name": "Calibra pompa",
+      "description": "Avvia prima una prova con i secondi e raccogli il liquido, poi inserisci la quantità misurata.",
+      "fields": {
+        "device_id": {
+          "name": "Pompa dosatrice",
+          "description": "Il dispositivo della pompa."
+        },
+        "pump": {
+          "name": "Canale",
+          "description": "Canale pompa 1-8."
+        },
+        "seconds": {
+          "name": "Secondi",
+          "description": "Durata della prova."
+        },
+        "measured_ml": {
+          "name": "Quantità misurata",
+          "description": "Quantità raccolta in ml."
+        }
+      }
+    },
+    "set_dosing_program": {
+      "name": "Imposta programma di dosaggio",
+      "description": "Programma giornaliero: la quantità a ogni orario. La pompa dosa da sola.",
+      "fields": {
+        "device_id": {
+          "name": "Pompa dosatrice",
+          "description": "Il dispositivo della pompa."
+        },
+        "pump": {
+          "name": "Canale",
+          "description": "Canale pompa 1-8."
+        },
+        "times": {
+          "name": "Orari",
+          "description": "Elenco di HH:MM."
+        },
+        "ml": {
+          "name": "Quantità per orario",
+          "description": "ml"
+        },
+        "mode": {
+          "name": "Tipo",
+          "description": "daily, once, timer or spread (la pompa distribuisce la quantità giornaliera in una finestra di tempo)."
+        },
+        "weekdays": {
+          "name": "Giorni della settimana",
+          "description": "mon … sun; vuoto = ogni giorno."
+        },
+        "doses": {
+          "name": "Dosi",
+          "description": "Elenco di orario (HH:MM) e ml."
+        },
+        "start": {
+          "name": "Inizio (distribuito)",
+          "description": "Inizio della finestra."
+        },
+        "duration": {
+          "name": "Durata (distribuito)",
+          "description": "Durata della finestra in minuti."
+        },
+        "count": {
+          "name": "Numero di dosi (distribuito)",
+          "description": "In quante dosi viene suddivisa la quantità giornaliera."
+        },
+        "daily_ml": {
+          "name": "Quantità giornaliera (distribuito)",
+          "description": "ml al giorno."
+        }
+      }
+    },
+    "clear_dosing_program": {
+      "name": "Cancella programma di dosaggio",
+      "description": "Cancella il programma di un canale.",
+      "fields": {
+        "device_id": {
+          "name": "Pompa dosatrice",
+          "description": "Il dispositivo della pompa."
+        },
+        "pump": {
+          "name": "Canale",
+          "description": "Canale pompa 1-8."
+        }
+      }
+    },
+    "reset_pump_totals": {
+      "name": "Azzera contatori",
+      "description": "Azzera nella pompa il contatore totale di un canale.",
+      "fields": {
+        "device_id": {
+          "name": "Pompa dosatrice",
+          "description": "Il dispositivo della pompa."
+        },
+        "pump": {
+          "name": "Canale",
+          "description": "Canale pompa 1-8."
+        }
+      }
+    },
+    "set_weekday_schedule": {
+      "name": "Programmi per giorno della settimana",
+      "description": "Come nell'app: fino a 7 impostazioni con alba, tramonto, rampa e giorni della settimana. Ogni giorno una sola volta. Sostituisce un programma a punti e attiva la modalità automatica.",
+      "fields": {
+        "settings": {
+          "name": "Impostazioni",
+          "description": "Elenco di giorni della settimana (mon…sun, vuoto = tutti), alba, tramonto (HH:MM), rampa (minuti), rosso, verde, blu, bianco, caldo (0-100)."
+        }
+      }
+    },
+    "send_raw": {
+      "name": "Invia comandi grezzi (diagnostica)",
+      "description": "Invia i comandi così come sono al dispositivo e restituisce le sue notifiche. Solo per la risoluzione dei problemi.",
+      "fields": {
+        "device_id": {
+          "name": "Dispositivo",
+          "description": "Lampada o pompa."
+        },
+        "frames": {
+          "name": "Comandi",
+          "description": "Elenco di comandi con cmd, mode and params (byte 0-255)."
+        },
+        "wait": {
+          "name": "Attesa",
+          "description": "Secondi di attesa per le notifiche."
+        }
+      }
+    },
+    "set_container_remaining": {
+      "name": "Imposta livello del contenitore",
+      "description": "Imposta quanto c'è ora nel contenitore (ad es. se è riempito solo in parte). Il conteggio prosegue da qui.",
+      "fields": {
+        "device_id": {
+          "name": "Pompa dosatrice",
+          "description": "Il dispositivo della pompa."
+        },
+        "pump": {
+          "name": "Canale",
+          "description": "Canale pompa 1-8."
+        },
+        "ml": {
+          "name": "Quantità",
+          "description": "Contenuto attuale in ml (al massimo la capacità del contenitore)."
+        }
+      }
+    }
+  },
+  "issues": {
+    "container_low": {
+      "title": "{name}: contenitore della pompa {pump} quasi vuoto",
+      "description": "Restano circa {ml} ml nel contenitore della pompa {pump} (circa {days} giorni). Dopo il riempimento premi «Pompa {pump}: contenitore riempito» e questo avviso scompare."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Notifiche",
+        "description": "Messaggio push quando un contenitore scende sotto la soglia: una volta per pompa e di nuovo solo dopo il riempimento. Lascia vuoto il servizio per disattivarlo.",
+        "data": {
+          "notify_service": "Servizio di notifica",
+          "notify_percent": "Notifica sotto"
+        },
+        "data_description": {
+          "notify_service": "ad es. l'app Companion del tuo telefono (notify.mobile_app_…).",
+          "notify_percent": "Percentuale della capacità del contenitore."
+        }
+      }
+    }
+  },
+  "selector": {
+    "device_type": {
+      "options": {
+        "white": "Bianco (1 canale)",
+        "rgb": "RGB (3 canali)",
+        "wrgb": "WRGB (4 canali)"
+      }
+    }
+  }
+}

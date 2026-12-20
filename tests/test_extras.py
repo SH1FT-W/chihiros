@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 from datetime import timedelta
+import json
+from pathlib import Path
 
 from homeassistant.const import STATE_OFF, STATE_ON
 from homeassistant.core import HomeAssistant
@@ -288,6 +290,30 @@ async def test_set_container_remaining_and_push(hass: HomeAssistant, doser, devi
 
     with pytest.raises(ServiceValidationError):  # ohne Behältergröße geht es nicht
         await call(hass, DOMAIN, "set_container_remaining", {"device_id": device_id, "pump": 2, "ml": 10})
+
+
+TRANSLATIONS = Path(__file__).parents[1] / "custom_components" / DOMAIN / "translations"
+
+
+@pytest.mark.parametrize("language", sorted(f.stem for f in TRANSLATIONS.glob("*.json")))
+async def test_push_in_every_language(hass: HomeAssistant, doser, language: str):
+    """Every language file is found under the HA language code and feeds the low container push."""
+    pushes: list[dict] = []
+
+    async def fake_push(call) -> None:
+        pushes.append(dict(call.data))
+
+    hass.services.async_register("notify", "handy", fake_push)
+    hass.config.language = language
+    await doser.runtime_data._push_low("notify.handy", 2, 40, 500, 3)
+    texts = json.loads((TRANSLATIONS / f"{language}.json").read_text(encoding="utf-8"))["exceptions"]
+    values = {"name": PNAME, "pump": "2", "ml": "40", "capacity": "500", "days": "3"}
+    assert pushes == [
+        {
+            "title": texts["push_low_title"]["message"].format(**values),
+            "message": texts["push_low_message_days"]["message"].format(**values),
+        }
+    ]
 
 
 async def test_push_without_notify_service(hass: HomeAssistant, doser):

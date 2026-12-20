@@ -1,0 +1,512 @@
+{
+  "config": {
+    "flow_title": "{name}",
+    "step": {
+      "confirm": {
+        "description": "¿Configurar {name}?",
+        "data": {
+          "pump_count": "Número de canales de bomba",
+          "device_type": "Lámpara conectada"
+        },
+        "data_description": {
+          "pump_count": "Cuántos cabezales tiene la bomba dosificadora (de 1 a 8). Puedes cambiarlo más tarde en Reconfigurar.",
+          "device_type": "Qué lámpara está conectada al Commander 1. Determina los canales en Home Assistant."
+        }
+      },
+      "user": {
+        "title": "Elige un dispositivo Chihiros",
+        "data": {
+          "address": "Dispositivo",
+          "pump_count": "Número de canales de bomba (solo bomba dosificadora)",
+          "device_type": "Lámpara conectada (solo Commander 1)"
+        },
+        "data_description": {
+          "pump_count": "Cuántos cabezales tiene la bomba dosificadora (de 1 a 8). Puedes cambiarlo más tarde en Reconfigurar.",
+          "device_type": "Qué lámpara está conectada al Commander 1. Determina los canales en Home Assistant."
+        }
+      },
+      "reconfigure": {
+        "description": "Cambia el número de canales de bomba de {name}. Se eliminan las entidades de los canales que ya no se usan.",
+        "data": {
+          "pump_count": "Número de canales de bomba"
+        },
+        "data_description": {
+          "pump_count": "Cuántos cabezales tiene la bomba dosificadora (de 1 a 8)."
+        }
+      }
+    },
+    "abort": {
+      "already_configured": "El dispositivo ya está configurado.",
+      "no_devices_found": "No hay ningún dispositivo Chihiros compatible al alcance del Bluetooth.",
+      "not_supported": "Este dispositivo Chihiros no es compatible (solo lámparas LED y bomba dosificadora).",
+      "address_mismatch": "El nombre Bluetooth pertenece a otro dispositivo (su MAC no coincide con la dirección).",
+      "reconfigure_successful": "Ajustes guardados.",
+      "nothing_to_reconfigure": "Esta lámpara no tiene nada que reconfigurar."
+    }
+  },
+  "entity": {
+    "light": {
+      "light": {
+        "state_attributes": {
+          "auto_mode": {
+            "name": "Modo automático"
+          },
+          "channels": {
+            "name": "Canales"
+          }
+        }
+      }
+    },
+    "switch": {
+      "auto_mode": {
+        "name": "Modo automático"
+      },
+      "sun_on": {
+        "name": "Ciclo solar"
+      },
+      "acclim_on": {
+        "name": "Aclimatación"
+      },
+      "dosing_delay": {
+        "name": "Retraso de dosificación"
+      },
+      "pump_active": {
+        "name": "Bomba {pump} activa"
+      },
+      "pump_compensate": {
+        "name": "Bomba {pump}: recuperar dosis perdidas"
+      }
+    },
+    "number": {
+      "red": {
+        "name": "Rojo"
+      },
+      "green": {
+        "name": "Verde"
+      },
+      "blue": {
+        "name": "Azul"
+      },
+      "dose_volume": {
+        "name": "Bomba {pump}: volumen de dosis"
+      },
+      "feed_minutes": {
+        "name": "Duración de la luz de alimentación"
+      },
+      "sun_ramp": {
+        "name": "Rampa del ciclo solar"
+      },
+      "acclim_start": {
+        "name": "Brillo inicial de aclimatación"
+      },
+      "acclim_weeks": {
+        "name": "Duración de la aclimatación (semanas)"
+      },
+      "capacity": {
+        "name": "Bomba {pump}: tamaño del recipiente"
+      },
+      "white": {
+        "name": "Blanco"
+      },
+      "warm": {
+        "name": "Blanco cálido"
+      }
+    },
+    "button": {
+      "dose": {
+        "name": "Dosificar bomba {pump}"
+      },
+      "feed": {
+        "name": "Luz de alimentación"
+      },
+      "refill": {
+        "name": "Bomba {pump}: recipiente rellenado"
+      }
+    },
+    "binary_sensor": {
+      "reachable": {
+        "name": "Accesible"
+      }
+    },
+    "sensor": {
+      "firmware_version": {
+        "name": "Firmware"
+      },
+      "signal": {
+        "name": "Intensidad de señal"
+      },
+      "last_contact": {
+        "name": "Último contacto"
+      },
+      "schedule_points": {
+        "name": "Programa diario"
+      },
+      "device_today": {
+        "name": "Bomba {pump}: hoy"
+      },
+      "device_total": {
+        "name": "Bomba {pump}: total"
+      },
+      "ha_today": {
+        "name": "Bomba {pump}: hoy vía HA"
+      },
+      "ha_total": {
+        "name": "Bomba {pump}: total vía HA"
+      },
+      "ha_cycles": {
+        "name": "Bomba {pump}: dosis vía HA"
+      },
+      "last_calibration": {
+        "name": "Bomba {pump}: última calibración"
+      },
+      "feeding_until": {
+        "name": "Luz de alimentación hasta"
+      },
+      "remaining": {
+        "name": "Bomba {pump}: restante"
+      },
+      "days_left": {
+        "name": "Bomba {pump}: duración restante"
+      },
+      "plan": {
+        "name": "Bomba {pump}: programa",
+        "state": {
+          "none": "Sin programa",
+          "daily": "Diario",
+          "once": "Una vez",
+          "timer": "Temporizador",
+          "spread": "Distribuido"
+        }
+      },
+      "fan_rpm": {
+        "name": "Velocidad del ventilador"
+      },
+      "fan_temperature_celsius": {
+        "name": "Temperatura"
+      }
+    },
+    "time": {
+      "sun_earliest": {
+        "name": "Ciclo solar: encendido más temprano"
+      },
+      "sun_latest": {
+        "name": "Ciclo solar: apagado más tardío"
+      }
+    },
+    "select": {
+      "scene": {
+        "name": "Escena",
+        "state": {
+          "red": "Rojo (plantas rojas)",
+          "green": "Verde",
+          "buce": "Buce (Bucephalandra)",
+          "fish": "Peces",
+          "shrimp": "Gambas",
+          "all": "Todo",
+          "schedule": "Programa diario"
+        }
+      }
+    },
+    "fan": {
+      "fan": {
+        "name": "Ventilador",
+        "state_attributes": {
+          "preset_mode": {
+            "state": {
+              "auto": "Automático (temperatura)",
+              "manual": "Manual"
+            }
+          }
+        }
+      }
+    }
+  },
+  "exceptions": {
+    "unreachable": {
+      "message": "{name} no está accesible: {error}"
+    },
+    "bad_points": {
+      "message": "Programa no válido: de 2 a {max} puntos, cada hora solo una vez."
+    },
+    "bad_pump": {
+      "message": "Esta bomba solo tiene {count} canales."
+    },
+    "no_doser": {
+      "message": "El dispositivo seleccionado no es una bomba dosificadora Chihiros."
+    },
+    "bad_weekday_schedule": {
+      "message": "Programas por día de la semana no válidos: cada día de la semana una vez, el ocaso después del amanecer, como máximo 7."
+    },
+    "bad_plan": {
+      "message": "Programa de dosificación no válido: {error}"
+    },
+    "spread_fields": {
+      "message": "Distribuido necesita start, duration, count y daily_ml."
+    },
+    "no_device": {
+      "message": "El dispositivo seleccionado no es un dispositivo Chihiros."
+    },
+    "not_loaded": {
+      "message": "{name} no está cargado ahora mismo (desactivado o la configuración falló). Compruébalo en Ajustes > Dispositivos y servicios."
+    },
+    "push_low_title": {
+      "message": "{name}: bomba {pump} casi vacía"
+    },
+    "push_low_message": {
+      "message": "Quedan unos {ml} ml de {capacity} ml. Rellénalo y pulsa después «Bomba {pump}: recipiente rellenado»."
+    },
+    "push_low_message_days": {
+      "message": "Quedan unos {ml} ml de {capacity} ml (dura unos {days} días). Rellénalo y pulsa después «Bomba {pump}: recipiente rellenado»."
+    },
+    "no_capacity": {
+      "message": "Primero indica el tamaño del recipiente de la bomba {pump}."
+    },
+    "unknown_channel": {
+      "message": "Esta lámpara no tiene el canal {channel}. Disponibles: {channels}."
+    },
+    "lite_every_day": {
+      "message": "Este controlador no permite elegir el día de la semana: usa un mismo ajuste para todos los días."
+    }
+  },
+  "services": {
+    "set_channels": {
+      "name": "Ajustar canales",
+      "description": "Ajusta directamente los canales de la lámpara en porcentaje, como los deslizadores de la app. Los canales que no indiques se mantienen.",
+      "fields": {
+        "red": {
+          "name": "Rojo",
+          "description": "%"
+        },
+        "green": {
+          "name": "Verde",
+          "description": "%"
+        },
+        "blue": {
+          "name": "Azul",
+          "description": "%"
+        },
+        "transition": {
+          "name": "Transición",
+          "description": "Duración en segundos."
+        },
+        "white": {
+          "name": "Blanco",
+          "description": "%"
+        },
+        "warm": {
+          "name": "Blanco cálido",
+          "description": "%"
+        }
+      }
+    },
+    "set_auto_curve": {
+      "name": "Establecer programa diario",
+      "description": "Escribe en la lámpara el programa diario (modo automático): puntos con hora y todos los canales en %. La lámpara hace las transiciones por sí sola y funciona sin Home Assistant.",
+      "fields": {
+        "points": {
+          "name": "Puntos",
+          "description": "Lista de hora (HH:MM), rojo, verde, azul, blanco, cálido (0-100, tal como los tiene la lámpara). De 2 a 16 puntos."
+        },
+        "activate": {
+          "name": "Cambiar a automático",
+          "description": "Inicia el programa de inmediato."
+        }
+      }
+    },
+    "dose": {
+      "name": "Dosificar",
+      "description": "Dosifica una cantidad una vez en un canal.",
+      "fields": {
+        "device_id": {
+          "name": "Bomba dosificadora",
+          "description": "El dispositivo de la bomba."
+        },
+        "pump": {
+          "name": "Canal",
+          "description": "Canal de bomba 1-8."
+        },
+        "ml": {
+          "name": "Cantidad",
+          "description": "En ml; vacío = volumen de dosis configurado."
+        }
+      }
+    },
+    "calibrate_pump": {
+      "name": "Calibrar bomba",
+      "description": "Primero inicia una prueba con segundos y recoge el líquido; después introduce la cantidad medida.",
+      "fields": {
+        "device_id": {
+          "name": "Bomba dosificadora",
+          "description": "El dispositivo de la bomba."
+        },
+        "pump": {
+          "name": "Canal",
+          "description": "Canal de bomba 1-8."
+        },
+        "seconds": {
+          "name": "Segundos",
+          "description": "Duración de la prueba."
+        },
+        "measured_ml": {
+          "name": "Cantidad medida",
+          "description": "Cantidad recogida en ml."
+        }
+      }
+    },
+    "set_dosing_program": {
+      "name": "Establecer programa de dosificación",
+      "description": "Programa diario: la cantidad en cada hora. La bomba dosifica por sí sola.",
+      "fields": {
+        "device_id": {
+          "name": "Bomba dosificadora",
+          "description": "El dispositivo de la bomba."
+        },
+        "pump": {
+          "name": "Canal",
+          "description": "Canal de bomba 1-8."
+        },
+        "times": {
+          "name": "Horas",
+          "description": "Lista de HH:MM."
+        },
+        "ml": {
+          "name": "Cantidad por hora",
+          "description": "ml"
+        },
+        "mode": {
+          "name": "Tipo",
+          "description": "daily, once, timer or spread (la bomba reparte la cantidad diaria en una ventana de tiempo)."
+        },
+        "weekdays": {
+          "name": "Días de la semana",
+          "description": "mon … sun; vacío = todos los días."
+        },
+        "doses": {
+          "name": "Dosis",
+          "description": "Lista de hora (HH:MM) y ml."
+        },
+        "start": {
+          "name": "Inicio (distribuido)",
+          "description": "Inicio de la ventana."
+        },
+        "duration": {
+          "name": "Duración (distribuido)",
+          "description": "Duración de la ventana en minutos."
+        },
+        "count": {
+          "name": "Número de dosis (distribuido)",
+          "description": "En cuántas dosis se reparte la cantidad diaria."
+        },
+        "daily_ml": {
+          "name": "Cantidad diaria (distribuido)",
+          "description": "ml por día."
+        }
+      }
+    },
+    "clear_dosing_program": {
+      "name": "Borrar programa de dosificación",
+      "description": "Borra el programa de un canal.",
+      "fields": {
+        "device_id": {
+          "name": "Bomba dosificadora",
+          "description": "El dispositivo de la bomba."
+        },
+        "pump": {
+          "name": "Canal",
+          "description": "Canal de bomba 1-8."
+        }
+      }
+    },
+    "reset_pump_totals": {
+      "name": "Restablecer contadores",
+      "description": "Restablece en la bomba el contador total de un canal.",
+      "fields": {
+        "device_id": {
+          "name": "Bomba dosificadora",
+          "description": "El dispositivo de la bomba."
+        },
+        "pump": {
+          "name": "Canal",
+          "description": "Canal de bomba 1-8."
+        }
+      }
+    },
+    "set_weekday_schedule": {
+      "name": "Programas por día de la semana",
+      "description": "Como en la app: hasta 7 ajustes con amanecer, ocaso, rampa y días de la semana. Cada día de la semana una vez. Sustituye un programa de puntos y activa el modo automático.",
+      "fields": {
+        "settings": {
+          "name": "Ajustes",
+          "description": "Lista de días de la semana (mon…sun, vacío = todos), amanecer, ocaso (HH:MM), rampa (minutos), rojo, verde, azul, blanco, cálido (0-100)."
+        }
+      }
+    },
+    "send_raw": {
+      "name": "Enviar comandos sin procesar (diagnóstico)",
+      "description": "Envía los comandos tal cual al dispositivo y devuelve sus notificaciones. Solo para resolver problemas.",
+      "fields": {
+        "device_id": {
+          "name": "Dispositivo",
+          "description": "Lámpara o bomba."
+        },
+        "frames": {
+          "name": "Comandos",
+          "description": "Lista de comandos con cmd, mode and params (bytes 0-255)."
+        },
+        "wait": {
+          "name": "Espera",
+          "description": "Segundos de espera para las notificaciones."
+        }
+      }
+    },
+    "set_container_remaining": {
+      "name": "Establecer nivel del recipiente",
+      "description": "Indica cuánto hay ahora en el recipiente (p. ej. si solo está parcialmente lleno). La cuenta continúa desde ahí.",
+      "fields": {
+        "device_id": {
+          "name": "Bomba dosificadora",
+          "description": "El dispositivo de la bomba."
+        },
+        "pump": {
+          "name": "Canal",
+          "description": "Canal de bomba 1-8."
+        },
+        "ml": {
+          "name": "Cantidad",
+          "description": "Contenido actual en ml (como máximo el tamaño del recipiente)."
+        }
+      }
+    }
+  },
+  "issues": {
+    "container_low": {
+      "title": "{name}: recipiente de la bomba {pump} casi vacío",
+      "description": "Quedan unos {ml} ml en el recipiente de la bomba {pump} (unos {days} días). Tras rellenarlo, pulsa «Bomba {pump}: recipiente rellenado» y este aviso desaparecerá."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Notificaciones",
+        "description": "Mensaje push cuando un recipiente baja del umbral: una vez por bomba y de nuevo solo tras rellenarlo. Deja el servicio vacío para desactivarlo.",
+        "data": {
+          "notify_service": "Servicio de notificación",
+          "notify_percent": "Notificar por debajo de"
+        },
+        "data_description": {
+          "notify_service": "p. ej. la app Companion de tu teléfono (notify.mobile_app_…).",
+          "notify_percent": "Porcentaje del tamaño del recipiente."
+        }
+      }
+    }
+  },
+  "selector": {
+    "device_type": {
+      "options": {
+        "white": "Blanco (1 canal)",
+        "rgb": "RGB (3 canales)",
+        "wrgb": "WRGB (4 canales)"
+      }
+    }
+  }
+}
