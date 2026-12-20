@@ -43,7 +43,7 @@ The model is detected from the Bluetooth name, and Home Assistant discovers the 
 
 The untested lamps speak the same protocol as the C II RGB and are built from the protocol documentation of the original integration. Own one? Please [report](https://github.com/SH1FT-W/chihiros/issues/new?template=bug.yml) whether it works, with the model and the Bluetooth name. Heaters (`DYHET`, `DYH1T`) and magnetic stirrers (`DYMIXR`) are left out on purpose; for those, use the original integration instead.
 
-**New in 26.12:** lite controllers keep their weekday schedule after a power cut, the low container push follows the language of Home Assistant, and error messages read in plain English. Every change is in the [changelog](CHANGELOG.md).
+**New in 26.12:** names and the low container push in French, Dutch, Spanish, Italian and Simplified Chinese, lite controllers keep their weekday schedule after a power cut, and error messages and the diagnostics log read in plain English. Every change is in the [changelog](CHANGELOG.md).
 
 <a id="get-started"></a><a id="install"></a><a id="set-up"></a>
 ## Get started
