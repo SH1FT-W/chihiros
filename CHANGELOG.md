@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 26.12.5 – 22.12.2026
+
 - **Feeding light always ends:** if Home Assistant restarted, the integration was reloaded or the lamp was out of reach at the end of the feeding light, the lamp stayed at full brightness and out of its daily schedule for good. The way back is now stored and retried until the lamp is reachable. A short loss of the Bluetooth signal during feeding no longer cancels the end either.
 - **Switching on brings back the right mix:** after `light.turn_off` with a transition, the next `light.turn_on` without values brought back the last barely lit step of the fade. After the feeding light it brought back the feeding brightness. Both now bring back the mix from before.
 - **Commands in auto mode start from the schedule:** brightness only, colour only and `chihiros.set_channels` changed the last manual mix instead of what the lamp shows right now, so the light jumped. They now start from the running daily schedule, like the channel sliders. A transition out of auto mode is now a transition instead of a jump.
