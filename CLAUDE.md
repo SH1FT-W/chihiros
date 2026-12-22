@@ -10,7 +10,6 @@ bewusst nicht.
 - Repo ist **öffentlich**: nichts Persönliches ins Repo (keine Namen, echten MACs/IPs, Heimnetz-Details, lokalen
   Pfade). Testdaten bleiben fiktiv (MACs wie `C0:FF:EE:12:34:56`, `AA:BB:CC:00:11:22`).
 - README, CHANGELOG, Release-Notizen, Issue-Texte und Commit-Texte auf Englisch.
-- Lokal committen ok, Push und Releases nur nach Rückfrage.
 - **Keine Bluetooth-Verbindung vom Entwicklungsrechner zu Geräten, die eine laufende HA nutzt** (die Lampe nimmt nur
   eine Verbindung an und würde der HA weggenommen).
 
@@ -34,8 +33,7 @@ bewusst nicht.
 - **unique_ids und Verhalten von C II RGB und Pumpe nicht ändern** (bestehende Installationen).
 
 ## Version
-Versionen über `tools/next-version` (Regeln in der globalen CLAUDE.md); Tag + Release-Titel = genau die
-manifest-Version. `CHANGELOG.md` `## YY.M.N – DD.MM.YYYY`, englisch. Die Versions-Badge im README und die
+`CHANGELOG.md` `## YY.M.N – DD.MM.YYYY`, englisch. Die Versions-Badge im README und die
 Versionszeile der Projektseite (`docs/index.html`) lesen die manifest.json selbst.
 
 ## Prüfen
@@ -48,7 +46,4 @@ Versionszeile der Projektseite (`docs/index.html`) lesen die manifest.json selbs
   Push/PR auf main plus hassfest, montags zusätzlich gegen die neueste HA; Abdeckungsgrenze 96 %.
   Pakete der CI in `requirements_test.txt` (HA 2026.9.3 + Bluetooth-Pakete). `.github/workflows/hacs.yml`: HACS-Validierung.
 - `tools/next-version` und `tools/pruefe-uebersetzungen.py` sind byteidentische Kopien der Vorlagen.
-- README-Bilder aus `docs/readme-images.json` mit `theme/v2/readme-images/render.mjs <repo>` aus sh1ft-w.github.io:
-  Titel-Banner `docs/images/readme-title-{light,dark}.webp` (2560 × 880) plus `readme-title-social.png` (1280 × 640) für die
-  GitHub-Vorschau, aus `title.name`, `title.line` und drei `title.lanes`. README- und Seitenaufbau nach
-  `repo-vorlagen/readme-muster.md` (Design v2: Hero mit den drei Bahnen, kein Titelbild im Hero).
+- README, Projektseite und Bilder (`docs/readme-images.json`) nach `repo-vorlagen/readme-muster.md`.
