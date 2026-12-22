@@ -495,7 +495,7 @@
     },
     "schedule_incomplete": {
       "title": "{name}: Tagesablauf ist vielleicht unvollständig",
-      "description": "Beim Schreiben des Tagesablaufs ist die Verbindung abgebrochen. Die Lampe hat ihn deshalb vielleicht nur teilweise oder gar nicht. Home Assistant schreibt ihn nicht von selbst neu, weil es nicht erkennen kann, ob du den Ablauf seitdem in der App geändert hast. Zum erneuten Senden den Auto-Modus einschalten (auch wenn er schon an ist) oder die Aktion ausführen, die deinen Ablauf setzt. Dann verschwindet dieser Hinweis."
+      "description": "Beim Schreiben des Tagesablaufs ist die Verbindung abgebrochen. Die Lampe hat ihn deshalb vielleicht nur teilweise oder gar nicht. Home Assistant schreibt ihn nicht von selbst neu, weil es nicht erkennen kann, ob du den Ablauf seitdem in der App geändert hast. Zum erneuten Senden den Auto-Modus einschalten (auch wenn er schon an ist) oder die Aktion ausführen, die deinen Ablauf setzt. Dann verschwindet dieser Hinweis. Bleibt er nach dem Einschalten des Auto-Modus stehen, führe die Aktion aus."
     },
     "plan_incomplete": {
       "title": "{name}: Dosierplan von Pumpe {pump} ist vielleicht unvollständig",

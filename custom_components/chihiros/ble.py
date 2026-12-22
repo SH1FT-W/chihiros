@@ -82,6 +82,7 @@ class ChihirosLink:
         self._lock = asyncio.Lock()
         self._running: set[asyncio.Task[None]] = set()
         self._wrote = False  # the running transfer has begun to write its frames
+        self.last_sent: Sequence[bytes] | None = None  # went out completely, even if the caller was cut off afterwards
         self.closing = False
         self._idle: asyncio.TimerHandle | None = None
         self.connects = 0
@@ -137,6 +138,7 @@ class ChihirosLink:
                 for attempt in attempts:
                     try:
                         await self._send_once(frames)
+                        self.last_sent = frames
                         break
                     except TimeoutError:
                         raise

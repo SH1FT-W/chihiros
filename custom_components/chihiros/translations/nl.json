@@ -495,7 +495,7 @@
     },
     "schedule_incomplete": {
       "title": "{name}: dagschema is mogelijk onvolledig",
-      "description": "De verbinding viel weg tijdens het schrijven van het dagschema. De lamp heeft het daardoor misschien maar deels of helemaal niet. Home Assistant schrijft het niet vanzelf opnieuw, omdat het niet kan zien of je het schema sindsdien in de app hebt gewijzigd. Zet de automatische modus aan (ook als die al aan staat) of voer de actie uit die je schema instelt om het opnieuw te sturen. Daarna verdwijnt deze melding."
+      "description": "De verbinding viel weg tijdens het schrijven van het dagschema. De lamp heeft het daardoor misschien maar deels of helemaal niet. Home Assistant schrijft het niet vanzelf opnieuw, omdat het niet kan zien of je het schema sindsdien in de app hebt gewijzigd. Zet de automatische modus aan (ook als die al aan staat) of voer de actie uit die je schema instelt om het opnieuw te sturen. Daarna verdwijnt deze melding. Blijft ze staan nadat je de automatische modus hebt aangezet, voer dan de actie uit."
     },
     "plan_incomplete": {
       "title": "{name}: doseerplan van pomp {pump} is mogelijk onvolledig",

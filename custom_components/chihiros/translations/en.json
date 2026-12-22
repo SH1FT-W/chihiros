@@ -495,7 +495,7 @@
     },
     "schedule_incomplete": {
       "title": "{name}: daily schedule may be incomplete",
-      "description": "The connection broke off while the daily schedule was being written, so the lamp may have only a part of it or none. Home Assistant does not write it again on its own, because it cannot tell whether you changed the schedule in the app since then. To send it again, switch auto mode on (also if it is on already) or run the action that sets your schedule. This notice then disappears."
+      "description": "The connection broke off while the daily schedule was being written, so the lamp may have only a part of it or none. Home Assistant does not write it again on its own, because it cannot tell whether you changed the schedule in the app since then. To send it again, switch auto mode on (also if it is on already) or run the action that sets your schedule. This notice then disappears. If it stays after switching auto mode on, run the action."
     },
     "plan_incomplete": {
       "title": "{name}: dosing plan of pump {pump} may be incomplete",

@@ -495,7 +495,7 @@
     },
     "schedule_incomplete": {
       "title": "{name} : le programme journalier est peut-être incomplet",
-      "description": "La connexion a été coupée pendant l'écriture du programme journalier. La lampe n'en a peut-être qu'une partie, ou rien. Home Assistant ne le réécrit pas de lui-même, car il ne peut pas savoir si vous avez modifié le programme dans l'application entre-temps. Pour le renvoyer, activez le mode auto (même s'il est déjà actif) ou lancez l'action qui définit votre programme. Cet avis disparaît alors."
+      "description": "La connexion a été coupée pendant l'écriture du programme journalier. La lampe n'en a peut-être qu'une partie, ou rien. Home Assistant ne le réécrit pas de lui-même, car il ne peut pas savoir si vous avez modifié le programme dans l'application entre-temps. Pour le renvoyer, activez le mode auto (même s'il est déjà actif) ou lancez l'action qui définit votre programme. Cet avis disparaît alors. S'il reste après l'activation du mode auto, lancez l'action."
     },
     "plan_incomplete": {
       "title": "{name} : le plan de dosage de la pompe {pump} est peut-être incomplet",

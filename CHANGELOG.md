@@ -18,6 +18,7 @@
 - **A failed command changes nothing for good:** the feeding light still ends and a running transition goes on later. Before, a failed command during the feeding light could leave the lamp at full brightness. Switching auto mode off during the feeding light goes back to the mix from before instead of staying at full brightness.
 - **Lamps that cannot be asked for their schedule** (older models, weekday schedules, more than 8 points): an interrupted schedule is only finished within 30 minutes. After that, a repair notice says that the schedule in the lamp may be incomplete and how to send it again.
 - **Reloading in the middle of a command:** the integration now waits for the running transfer. A dose given at that moment is counted, and a command that could not be finished says so. Before, the old and the new instance could both send to the lamp.
+- **Every dose that went out is counted:** a script stopped in the second after the pump got its command, or Home Assistant shutting down right then, left the dose out of the counters and the container level.
 - **Interrupted dosing plan:** if the connection drops while a dosing plan is set or cleared, Home Assistant no longer shows the old plan. The plan sensor is unknown and a repair notice asks you to check the pump. Nothing is written or dosed again on its own.
 - **`chihiros.send_raw` never sends twice:** after a lost connection a raw command with a dose could be sent a second time.
 - A connection that does not close no longer blocks the next command.

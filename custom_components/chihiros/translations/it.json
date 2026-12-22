@@ -495,7 +495,7 @@
     },
     "schedule_incomplete": {
       "title": "{name}: il programma giornaliero potrebbe essere incompleto",
-      "description": "La connessione si è interrotta durante la scrittura del programma giornaliero. La lampada potrebbe averne solo una parte o niente. Home Assistant non lo riscrive da solo, perché non può sapere se nel frattempo hai modificato il programma nell'app. Per inviarlo di nuovo, attiva la modalità automatica (anche se è già attiva) o esegui l'azione che imposta il tuo programma. Questo avviso poi scompare."
+      "description": "La connessione si è interrotta durante la scrittura del programma giornaliero. La lampada potrebbe averne solo una parte o niente. Home Assistant non lo riscrive da solo, perché non può sapere se nel frattempo hai modificato il programma nell'app. Per inviarlo di nuovo, attiva la modalità automatica (anche se è già attiva) o esegui l'azione che imposta il tuo programma. Questo avviso poi scompare. Se resta dopo aver attivato la modalità automatica, esegui l'azione."
     },
     "plan_incomplete": {
       "title": "{name}: il piano di dosaggio della pompa {pump} potrebbe essere incompleto",

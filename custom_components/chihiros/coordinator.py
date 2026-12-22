@@ -663,6 +663,8 @@ class ChihirosLight(ChihirosDevice):
         # Die Verbindung selbst stellt die Uhr (Prelude). Im manuellen Betrieb die Farbe neu senden –
         # nach einem Stromausfall startet die Lampe sonst mit ihren eigenen Werten.
         self._light_due = self.auto or self.known
+        if self._feed_restore and self._feed_restore[0] and self.lite and self._has_schedule:
+            self._restart_due = True  # the same as below, once the feeding light is over
         if self.auto and self.lite and self._has_schedule:
             # Lite-Controller starten ihr Auto-Programm nach Stromausfall erst mit neu geschriebenem Ablauf.
             self._schedule_open = self._restart_due = True
@@ -1170,8 +1172,9 @@ class ChihirosLight(ChihirosDevice):
                 if was_auto:
                     await self._switch_to_auto()
                     self.levels = levels
-                    if self.lite and self._has_schedule:
-                        self._schedule_open = True  # after a power cut Lite needs the schedule written again
+                    if self._restart_due and self._has_schedule:
+                        # After a power cut Lite needs the schedule written again.
+                        self._schedule_open, self._hold = True, False
                 else:
                     await self._write(levels, remember=False)
                 back = "the daily schedule" if was_auto else "the previous colour"
@@ -1444,7 +1447,20 @@ class ChihirosDoser(ChihirosDevice):
         self._check(pump)
         amount = self.pumps[pump - 1].volume if ml is None else ml
         frame = protocol.dose(self.link.ids, pump - 1, amount)
-        await self.command([*protocol.dosing_auth(self.link.ids), frame], wait=1.0, retry=False)
+        frames = [*protocol.dosing_auth(self.link.ids), frame]
+        try:
+            await self.command(frames, wait=1.0, retry=False)
+        except HomeAssistantError:
+            if self.link.last_sent is not frames:
+                raise
+            # Cut off by a reload while waiting for the answer: the dose is out, "send it again" would double it.
+        except asyncio.CancelledError:
+            if self.link.last_sent is frames:
+                self._count_dose(pump, amount)
+            raise
+        self._count_dose(pump, amount)
+
+    def _count_dose(self, pump: int, amount: float) -> None:
         self._roll_day()
         p = self.pumps[pump - 1]
         p.today_ml = round(p.today_ml + amount, 2)

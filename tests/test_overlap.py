@@ -399,7 +399,8 @@ async def test_random_commands_radio_errors_and_restarts(hass: HomeAssistant, bt
 
             def allowed() -> bool:
                 now = entry.runtime_data
-                later = any(n == "setting" for n, _ in outcome[place:])  # may wait for the end of a feeding light
+                # May wait for the end of a feeding light.
+                later = any(n in ("setting", "sun") for n, _ in outcome[place:])
                 return unreadable or later or now._pending > 0 or now.settings.sun_on or now.settings.acclim_on
 
             lamp.may_replace_app = allowed

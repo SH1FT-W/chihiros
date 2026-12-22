@@ -14,6 +14,8 @@
 <meta property="og:image" content="https://sh1ft-w.github.io/chihiros/images/readme-title-social.png">
 <link rel="icon" href="logo.png">
 <!-- Shared SH1FT-W design, version 2 (tokens, Archivo, navigation, light/dark, DE/EN, the lanes) -->
+<link rel="preload" as="font" type="font/woff2" href="https://sh1ft-w.github.io/theme/v2/fonts/archivo-latin-wdth-italic.woff2" crossorigin>
+<link rel="preload" as="font" type="font/woff2" href="https://sh1ft-w.github.io/theme/v2/fonts/archivo-latin-wdth-normal.woff2" crossorigin>
 <link rel="stylesheet" href="https://sh1ft-w.github.io/theme/v2/theme.css">
 <script src="https://sh1ft-w.github.io/theme/v2/theme.js"></script>
 <style>
@@ -242,7 +244,7 @@ footer .fine { flex-basis: 100%; line-height: 1.6; }
 
 <div class="navwrap">
   <nav class="nav" aria-label="Site">
-    <a class="brand" href="#top"><img src="logo.png" alt="">Chihiros</a>
+    <a class="brand" href="#top"><img src="logo-128.png" alt="" width="28" height="28">Chihiros</a>
     <div class="nav-links">
       <a href="#new"><span class="en">New</span><span class="de">Neu</span></a>
       <a href="#features"><span class="en">Features</span><span class="de">Funktionen</span></a>
@@ -263,7 +265,7 @@ footer .fine { flex-basis: 100%; line-height: 1.6; }
 <section class="hero" id="top">
   <div class="wrap">
     <div>
-      <img class="mark" src="logo.png" alt="" width="64" height="64">
+      <img class="mark" src="logo-128.png" alt="" width="64" height="64">
       <h1><span class="en">Your Chihiros lamps, steady over Bluetooth.</span><span class="de">Deine Chihiros-Lampen, stabil über Bluetooth.</span></h1>
       <p class="lead reveal d2"><span class="en">Chihiros talks to Chihiros LED lamps and the dosing pump through Home Assistant's Bluetooth and ESPHome proxies: <strong>every channel as a slider, daily schedules written to the lamp, dosing that is never repeated</strong>. No app, no cloud.</span><span class="de">Chihiros spricht über das Bluetooth von Home Assistant und ESPHome-Proxys mit Chihiros-LED-Lampen und der Dosierpumpe: <strong>jeder Kanal ein Regler, Tagesabläufe direkt in der Lampe, Dosieren, das nie wiederholt wird</strong>. Ohne App, ohne Cloud.</span></p>
       <div class="cta reveal d3">
@@ -292,7 +294,7 @@ footer .fine { flex-basis: 100%; line-height: 1.6; }
     <div class="bento">
       <div class="b s4 reveal"><span class="tag">26.12.3</span><h3><span class="en">Seven languages</span><span class="de">Sieben Sprachen</span></h3><p><span class="en">Names, setup, actions, repairs and the low container push now also in French, Dutch, Spanish, Italian and Simplified Chinese.</span><span class="de">Namen, Einrichtung, Aktionen, Reparaturen und der Push bei fast leerem Behälter jetzt auch auf Französisch, Niederländisch, Spanisch, Italienisch und vereinfachtem Chinesisch.</span></p></div>
       <div class="b s4 reveal d1"><span class="tag">26.12.3</span><h3><span class="en">Diagnostics in English</span><span class="de">Diagnose auf Englisch</span></h3><p><span class="en">The recent events in the diagnostics download are English, so they read the same in every bug report.</span><span class="de">Die letzten Ereignisse im Diagnose-Download sind englisch und lesen sich so in jeder Fehlermeldung gleich.</span></p></div>
-      <div class="b s4 reveal d2"><span class="tag">26.12.4</span><h3><span class="en">Pump actions made easy</span><span class="de">Pumpen-Aktionen leichter</span></h3><p><span class="en">The action editor lists only pumps for pump actions and shows program types and weekdays as words in your language.</span><span class="de">Der Aktionseditor zeigt bei Pumpen-Aktionen nur Pumpen und Programmarten und Wochentage als Wörter in deiner Sprache.</span></p></div>
+      <div class="b s4 reveal d2"><span class="tag">26.12.5</span><h3><span class="en">Safe on a bad connection</span><span class="de">Sicher bei schlechtem Empfang</span></h3><p><span class="en">An interrupted schedule is finished later, the feeding light always ends, and every dose that went out is counted.</span><span class="de">Ein abgebrochener Tagesablauf wird nachgeholt, das Fütterungslicht endet immer, und jede abgegebene Dosis wird gezählt.</span></p></div>
     </div>
     <p class="cap reveal"><span class="en">Everything that changed, release by release: the <a href="https://github.com/SH1FT-W/chihiros/blob/main/CHANGELOG.md">changelog</a>.</span><span class="de">Alles, was sich geändert hat, Release für Release: das <a href="https://github.com/SH1FT-W/chihiros/blob/main/CHANGELOG.md">Changelog</a>.</span></p>
   </div>
@@ -429,7 +431,7 @@ footer .fine { flex-basis: 100%; line-height: 1.6; }
 
 <footer>
   <div class="wrap">
-    <span class="brand"><img src="logo.png" alt="">Chihiros</span>
+    <span class="brand"><img src="logo-128.png" alt="" width="28" height="28">Chihiros</span>
     <nav>
       <a href="https://github.com/SH1FT-W/chihiros#readme">README</a>
       <a href="https://github.com/SH1FT-W/chihiros/blob/main/CHANGELOG.md">Changelog</a>
@@ -463,7 +465,7 @@ footer .fine { flex-basis: 100%; line-height: 1.6; }
     function show(v) { if (v && el) el.textContent = 'Version ' + v; }
     fetch('https://raw.githubusercontent.com/SH1FT-W/chihiros/main/custom_components/chihiros/manifest.json', { cache: 'no-store' })
       .then(function (r) { return r.ok ? r.json() : null; })
-      .then(function (j) { if (j && j.version) show(String(j.version)); else throw 0; })
+      .then(function (j) { if (j && /^\d+\.\d+\.\d+$/.test(j.version)) show(String(j.version)); else throw 0; })
       .catch(function () {
         fetch('https://api.github.com/repos/SH1FT-W/chihiros/releases/latest')
           .then(function (r) { return r.ok ? r.json() : null; })
