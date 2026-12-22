@@ -378,6 +378,16 @@ class ChihirosLight(ChihirosDevice):
             return self.program_levels()
         return self.levels if self.known else None
 
+    @property
+    def current_mix(self) -> tuple[int, ...]:
+        """Where commands start from: in auto mode what the schedule plays right now, else the last command.
+
+        Without the acclimatization dimming, which `_write` applies.
+        """
+        if self.auto and self.curve:
+            return levels_at(self.curve, _local_minutes(dt_util.utcnow()))
+        return self.levels
+
     def _device_levels(self, levels: tuple[int, ...]) -> tuple[int, ...]:
         f = self.acclimatization_factor()
         return tuple(max(0, min(100, round(v * f))) for v in levels)
@@ -497,9 +507,10 @@ class ChihirosLight(ChihirosDevice):
 
     async def async_set_levels(self, levels: tuple[int, ...], transition: float | None = None) -> None:
         self._cancel_fade()
-        start = self.levels
+        start = self.current_mix
         largest = max((abs(a - b) for a, b in zip(levels, start, strict=False)), default=0)
-        if not transition or transition < FADE_MIN_GAP or largest == 0 or self.auto or not self.known:
+        unknown = not self.curve if self.auto else not self.known
+        if not transition or transition < FADE_MIN_GAP or largest == 0 or unknown:
             await self._command(self._write(levels))
             return
         steps = max(1, min(int(transition / FADE_MIN_GAP), largest))

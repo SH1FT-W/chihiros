@@ -116,7 +116,9 @@ class ChihirosLightEntity(ChihirosEntity, LightEntity):
 
     async def async_turn_on(self, **kwargs: Any) -> None:
         dev = self.device
-        current = dev.levels if any(dev.levels) else (dev.last_on or (100,) * dev.channels)
+        # With values: change what the lamp shows now (in auto mode the schedule). Without: the last mix.
+        mix = dev.current_mix if ATTR_BRIGHTNESS in kwargs or self._color_key in kwargs else dev.levels
+        current = mix if any(mix) else (dev.last_on or (100,) * dev.channels)
         top = max(current)
         color: tuple[int, ...] = kwargs.get(self._color_key or "") or tuple(round(v * 255 / top) for v in current)
         if ATTR_BRIGHTNESS in kwargs:
@@ -140,7 +142,7 @@ class ChihirosLightEntity(ChihirosEntity, LightEntity):
                 translation_key="unknown_channel",
                 translation_placeholders={"channel": ", ".join(sorted(unknown)), "channels": ", ".join(names)},
             )
-        levels = list(self.device.levels)
+        levels = list(self.device.current_mix)
         for i, name in enumerate(names):
             if name in channels:
                 levels[i] = channels[name]

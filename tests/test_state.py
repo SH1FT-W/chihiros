@@ -123,3 +123,47 @@ async def test_broken_feeding_data_is_ignored(hass: HomeAssistant, light, device
     dev = light.runtime_data
     dev._load({"feeding": bad})
     assert dev._feed_restore is None and dev.feeding_until is None
+
+
+async def _auto_at_half(hass: HomeAssistant, freezer) -> None:
+    """09:30 local time: the schedule shows 30/20/10, the old manual mix was 90/0/0."""
+    await hass.config.async_set_time_zone("Europe/Berlin")
+    freezer.move_to("2030-10-07 07:30:00+00:00")
+    await call(hass, DOMAIN, "set_channels", {"entity_id": LIGHT, "red": 90, "green": 0, "blue": 0})
+    await call(hass, DOMAIN, "set_auto_curve", {"entity_id": LIGHT, "points": DAY})
+
+
+@pytest.mark.parametrize(
+    ("domain", "service", "data", "expected"),
+    [
+        ("light", "turn_on", {"brightness": 153}, {0: 60, 1: 40, 2: 20}),
+        ("light", "turn_on", {"rgb_color": [0, 255, 0]}, {0: 0, 1: 30, 2: 0}),
+        (DOMAIN, "set_channels", {"blue": 50}, {0: 30, 1: 20, 2: 50}),
+    ],
+)
+async def test_commands_start_from_schedule(
+    hass: HomeAssistant, light, devices: FakeDevices, freezer, domain: str, service: str, data: dict, expected: dict
+):
+    """In auto mode a command changes what the lamp shows now, not the manual mix from some time ago."""
+    await _auto_at_half(hass, freezer)
+    await call(hass, domain, service, {"entity_id": LIGHT, **data})
+    assert levels(devices) == expected
+
+
+async def test_transition_out_of_auto(hass: HomeAssistant, light, devices: FakeDevices, freezer):
+    """A transition is a transition in auto mode too, not a jump."""
+    await _auto_at_half(hass, freezer)
+    await call(hass, "light", "turn_off", {"entity_id": LIGHT, "transition": 20})
+    assert levels(devices) == {0: 27, 1: 18, 2: 9}
+    for _ in range(12):
+        await tick(hass, freezer, 2)
+    assert levels(devices) == {0: 0, 1: 0, 2: 0}
+
+
+async def test_slider_out_of_auto_dims_once(hass: HomeAssistant, light, devices: FakeDevices, freezer):
+    """Acclimatization at 50 %: the untouched channels stay as bright as they are, they are not dimmed twice."""
+    await _auto_at_half(hass, freezer)
+    await call(hass, "switch", "turn_on", {"entity_id": f"switch.{L}_eingewohnung"})
+    assert hass.states.get(f"number.{L}_grun").state == "10"  # schedule 20 %, dimmed to half
+    await call(hass, "number", "set_value", {"entity_id": f"number.{L}_rot", "value": 80})
+    assert levels(devices) == {0: 40, 1: 10, 2: 5}

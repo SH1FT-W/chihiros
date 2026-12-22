@@ -55,7 +55,7 @@ class ChannelNumber(ChihirosEntity, NumberEntity):
 
     async def async_set_native_value(self, value: float) -> None:
         # Vom angezeigten Stand ausgehen, damit die anderen Kanäle beim Wechsel aus Auto nicht auf 0 springen.
-        levels = list(self.device.shown_levels or self.device.levels)
+        levels = list(self.device.current_mix)
         levels[self._index] = round(value)
         await self.device.async_set_levels(tuple(levels))
 
