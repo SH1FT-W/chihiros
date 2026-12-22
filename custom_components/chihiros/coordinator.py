@@ -972,6 +972,7 @@ class ChihirosDoser(ChihirosDevice):
     @callback
     def _on_device_total(self, values: tuple[int, ...]) -> None:
         """Gesamtzähler merken; Füllstand ohne Zähler-Startwert (Pumpe war beim Auffüllen still) hier verankern."""
+        before = [(p.device_ul, p.refill_device_ul) for p in self.pumps]
         for p, ul in zip(self.pumps, values, strict=False):
             if p.refill_device_ul is not None and p.device_ul is not None and ul < p.device_ul:
                 # The counter went back (totals reset here or in the app): keep what was used before.
@@ -980,7 +981,8 @@ class ChihirosDoser(ChihirosDevice):
             if p.refill_at is not None and p.refill_device_ul is None:
                 # was HA seit dem Auffüllen schon selbst dosiert hat, zählt als verbraucht
                 p.refill_device_ul = ul - round((p.total_ml - p.refill_ha_ml) * 1000)
-        self.save()
+        if before != [(p.device_ul, p.refill_device_ul) for p in self.pumps]:  # polled every 30 minutes
+            self.save()
         self._check_containers()
         self.async_update_listeners()
 

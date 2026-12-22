@@ -8,6 +8,7 @@
 - **Sliders during acclimatization:** moving one channel slider in auto mode dimmed the other channels a second time.
 - **`chihiros.set_channels` without any channel** (for example only `transition`) is refused with a clear message. Before, it ended auto mode and froze the current colour.
 - **A failed restore is tried again:** if the lamp could not be reached right after a power cut (for example no free proxy slot), or for the nightly rewrite of sun cycle and acclimatization, it kept its own state until the next command or the next night. Home Assistant now tries again every 5 minutes until it worked. A command given meanwhile wins.
+- The dosing pump writes its counters to disk only when they changed, not every 30 minutes.
 
 ## 26.12.4 – 20.12.2026
 

@@ -221,3 +221,17 @@ async def test_command_drops_pending_retry(hass: HomeAssistant, light, devices: 
     await tick(hass, freezer, 301)
     assert [f for f in devices.frames(LNAME) if f[0] == 0x5A and f[5] in (5, 6, 7)] == []
     assert hass.states.get(AUTO).state == STATE_OFF
+
+
+async def test_unchanged_counters_are_not_saved(hass: HomeAssistant, doser, devices: FakeDevices, freezer):
+    """The pump is polled every 30 minutes: only new counters are written to disk."""
+    dev = doser.runtime_data
+    await tick(hass, freezer, 91)
+    saves: list[int] = []
+    original = dev.save
+    dev.save = lambda: (saves.append(1), original())[1]
+    await tick(hass, freezer, 1801)
+    assert saves == []
+    devices.total[0] += 5
+    await tick(hass, freezer, 1801)
+    assert saves
