@@ -18,6 +18,7 @@ UART_TX_CHAR: Final = "6e400003-b5a3-f393-e0a9-e50e24dcca9e"
 HM10_RX_CHAR: Final = "0000ffe1-0000-1000-8000-00805f9b34fb"
 CUSTOM_NOTIFY_CHAR: Final = "8ec90003-f315-4f60-9fb8-838830daea50"
 
+DROP_TIMEOUT: Final = 10.0  # closing a connection must never hold up the next transfer
 OP_TIMEOUT: Final = 40.0  # ein Vorgang (verbinden + schreiben + warten) darf nie länger dauern
 IDLE_DISCONNECT: Final = 15.0  # danach Proxy-Platz wieder freigeben
 BATCH_GAP: Final = 0.03  # Abstand zwischen Rahmen (wie die App)
@@ -36,7 +37,13 @@ SNAPSHOT_SLOTS: Final = 8  # so viele Punkte meldet die Lampe im Tagesablauf-Sna
 CURVE_RETRIES: Final = 2  # fehlende Punkte so oft nachschreiben
 REWRITE_GAP: Final = timedelta(minutes=15)  # background rewrites of the schedule are at least this far apart
 UNCONFIRMED_GAP: Final = timedelta(hours=1)  # points missing in the lamp: next try after 1 h, 2 h, …
-UNCONFIRMED_TRIES: Final = 3  # … this often, then not again before the next night or command
+UNCONFIRMED_TRIES: Final = 3  # … this often, then once per night
+# A lamp that cannot be read: finish an interrupted schedule only this long after it was erased, then leave it alone.
+BLIND_REWRITE: Final = timedelta(minutes=30)
+# Unloading waits this long for a running transfer before it is broken off. A dose is worth waiting for: it counts.
+STOP_WAIT_LIGHT: Final = 10.0
+STOP_WAIT_DOSER: Final = 60.0
+LOAD_WAIT: Final = 90.0  # after a reload: how long to wait for the previous coordinator
 
 # Optionen der Dosierpumpe: Push bei niedrigem Füllstand
 CONF_NOTIFY = "notify_service"  # z. B. "notify.mobile_app_iphone" ("" = aus)

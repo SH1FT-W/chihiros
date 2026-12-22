@@ -143,6 +143,7 @@ def _remove_unused_pumps(hass: HomeAssistant, entry_id: str, address: str, count
             reg.async_remove(ent.entity_id)
     for n in range(count + 1, 9):
         ir.async_delete_issue(hass, DOMAIN, f"container_{entry_id}_{n}")
+        ir.async_delete_issue(hass, DOMAIN, f"plan_{entry_id}_{n}")
 
 
 class DoserOptionsFlow(OptionsFlow):

@@ -225,6 +225,9 @@
     "unreachable": {
       "message": "{name} non raggiungibile: {error}"
     },
+    "reloading": {
+      "message": "{name} è in fase di ricaricamento, il comando è stato interrotto. Invialo di nuovo tra un momento."
+    },
     "bad_points": {
       "message": "Programma non valido: da 2 a {max} punti, ogni orario una sola volta."
     },
@@ -489,6 +492,14 @@
     "container_low_no_days": {
       "title": "{name}: contenitore della pompa {pump} quasi vuoto",
       "description": "Restano circa {ml} ml nel contenitore della pompa {pump}. Dopo il riempimento premi «Pompa {pump}: contenitore riempito» e questo avviso scompare."
+    },
+    "schedule_incomplete": {
+      "title": "{name}: il programma giornaliero potrebbe essere incompleto",
+      "description": "La connessione si è interrotta durante la scrittura del programma giornaliero. La lampada potrebbe averne solo una parte o niente. Home Assistant non lo riscrive da solo, perché non può sapere se nel frattempo hai modificato il programma nell'app. Per inviarlo di nuovo, attiva la modalità automatica (anche se è già attiva) o esegui l'azione che imposta il tuo programma. Questo avviso poi scompare."
+    },
+    "plan_incomplete": {
+      "title": "{name}: il piano di dosaggio della pompa {pump} potrebbe essere incompleto",
+      "description": "La connessione si è interrotta durante la modifica del piano di dosaggio della pompa {pump}. La pompa potrebbe averne solo una parte o niente. Home Assistant non lo riscrive da solo, così nulla viene dosato due volte. Controlla il piano nell'app o impostalo di nuovo con l'azione \"Imposta programma di dosaggio\" o \"Cancella programma di dosaggio\". Questo avviso poi scompare."
     }
   },
   "options": {

@@ -8,8 +8,8 @@ from __future__ import annotations
 
 import asyncio
 from collections import deque
-from collections.abc import Awaitable, Callable, Coroutine
-from dataclasses import dataclass, field
+from collections.abc import Awaitable, Callable, Coroutine, Iterable
+from dataclasses import dataclass, field, replace
 from datetime import date, datetime, timedelta
 import functools
 import itertools
@@ -19,17 +19,19 @@ from typing import Any, Concatenate
 from homeassistant.components import bluetooth
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
-from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
+from homeassistant.exceptions import ConfigEntryNotReady, HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import device_registry as dr, issue_registry as ir, translation
 from homeassistant.helpers.event import async_call_later, async_track_time_change, async_track_time_interval
 from homeassistant.helpers.storage import Store
 from homeassistant.helpers.sun import get_astral_event_date
 from homeassistant.util import dt as dt_util
+from homeassistant.util.hass_dict import HassKey
 import voluptuous as vol
 
 from . import models, protocol
-from .ble import ChihirosLink, ChihirosUnavailable
+from .ble import ChihirosClosing, ChihirosLink, ChihirosUnavailable
 from .const import (
+    BLIND_REWRITE,
     CONF_DEVICE_TYPE,
     CONF_NAME,
     CONF_NOTIFY,
@@ -45,10 +47,13 @@ from .const import (
     FADE_STALE,
     FIRST_CONTACT_DELAY,
     LIGHT_CONTACT,
+    LOAD_WAIT,
     MAX_CURVE_POINTS,
     RESET_PAUSE,
     REWRITE_GAP,
     SNAPSHOT_SLOTS,
+    STOP_WAIT_DOSER,
+    STOP_WAIT_LIGHT,
     STORAGE_VERSION,
     UNCONFIRMED_GAP,
     UNCONFIRMED_TRIES,
@@ -60,6 +65,23 @@ _LOGGER = logging.getLogger(__name__)
 RESTORE_BACKOFF = timedelta(minutes=2)
 # Entitäten erst ab dieser RSSI-Änderung (dBm) neu schreiben, nicht bei jedem Werbepaket.
 RSSI_STEP = 5
+# One lock per device (address), outlives a reload: only one coordinator works with the device and its stored state.
+# Kept when the entry is removed: a new entry for the same device still waits for a command of the old one.
+DEVICE_LOCKS: HassKey[dict[str, asyncio.Lock]] = HassKey(f"{DOMAIN}_locks")
+
+
+def _exclusive[T: ChihirosDevice, **P](
+    func: Callable[Concatenate[T, P], Coroutine[Any, Any, None]],
+) -> Callable[Concatenate[T, P], Coroutine[Any, Any, None]]:
+    """A command holds the device from its first transfer until its result is noted, so unloading can wait for it."""
+
+    @functools.wraps(func)
+    async def wrapper(self: T, /, *args: P.args, **kwargs: P.kwargs) -> None:
+        async with self._lock:
+            self._check_open()
+            await func(self, *args, **kwargs)
+
+    return wrapper
 
 
 class ChihirosDevice:
@@ -67,6 +89,7 @@ class ChihirosDevice:
 
     kind = "device"
     model_name = "Chihiros"
+    stop_wait = STOP_WAIT_LIGHT
 
     def __init__(self, hass: HomeAssistant, entry: ConfigEntry, address: str, name: str) -> None:
         self.hass = hass
@@ -74,6 +97,8 @@ class ChihirosDevice:
         self.address = address.upper()
         self.name = name
         self.link = ChihirosLink(hass, self.address, name, self._on_frame, self._extra_prelude)
+        self._lock = hass.data.setdefault(DEVICE_LOCKS, {}).setdefault(self.address, asyncio.Lock())
+        self._stopping = False  # set for good by `async_stop`: no transfer, task, timer or save() after that
         self.firmware: int | None = None  # gemerkt, damit Sensor + Geräteseite nach Neustart sofort stimmen
         self.rssi: int | None = None
         self.last_seen: datetime | None = None
@@ -89,7 +114,11 @@ class ChihirosDevice:
     # --- Start/Stopp -------------------------------------------------------------------------------
 
     async def async_start(self) -> None:
-        stored = await self._store.async_load() or {}
+        try:
+            async with asyncio.timeout(LOAD_WAIT), self._lock:  # after a reload the previous one stores its state first
+                stored = await self._store.async_load() or {}
+        except TimeoutError as err:
+            raise ConfigEntryNotReady(f"{self.name}: a previous command is still running") from err
         self.firmware = stored.get("firmware")
         self._load(stored)
         self._unsubs.append(
@@ -106,16 +135,46 @@ class ChihirosDevice:
         self._arm_contact(FIRST_CONTACT_DELAY)
 
     async def async_stop(self) -> None:
-        for unsub in self._unsubs:
-            unsub()
-        self._unsubs.clear()
+        """Let the running transfer finish (not longer than `stop_wait`), then store the state and disconnect.
+
+        A command with more transfers to come ends with an error, commands still waiting do not start.
+        """
+        self._stopping = self.link.closing = True
+        held = await self._take_lock(self.stop_wait)
+        if not held:
+            await self.link.abort()
+            held = await self._take_lock(self.stop_wait)
+        try:
+            for unsub in self._unsubs:
+                unsub()
+            self._unsubs.clear()
+            self._cancel_timers()
+            await self._store.async_save(self._full_dump())  # nicht auf das verzögerte Speichern warten (Neuladen)
+        finally:
+            if held:
+                self._lock.release()
+            await self.link.abort()  # a status query may still be running
+            await self.link.disconnect()
+
+    async def _take_lock(self, limit: float) -> bool:
+        try:
+            async with asyncio.timeout(limit):
+                return await self._lock.acquire()
+        except TimeoutError:
+            return False
+
+    def _cancel_timers(self) -> None:
         self._cancel_contact()
-        await self._store.async_save(self._full_dump())  # nicht auf das verzögerte Speichern warten (Neuladen)
-        await self.link.disconnect()
+
+    def _check_open(self) -> None:
+        if self._stopping:
+            raise self._failure(ChihirosClosing())
 
     def _arm_contact(self, delay: float) -> None:
         """Einen einzigen Timer für den ersten Kontakt halten (ein vorheriger wird ersetzt, nichts sammelt sich an)."""
         self._cancel_contact()
+        if self._stopping:
+            return
         self._contact_timer = async_call_later(self.hass, delay, self._first_contact)
 
     def _cancel_contact(self) -> None:
@@ -137,18 +196,21 @@ class ChihirosDevice:
             self.async_update_listeners()
             self._arm_contact(CONTACT_RETRY)
 
-    def _background(self, coro: Coroutine[Any, Any, Any], what: str) -> asyncio.Task[Any]:
+    def _background(self, coro: Coroutine[Any, Any, Any], what: str) -> asyncio.Task[Any] | None:
         """Hintergrundaufgabe am Config-Eintrag: wird beim Entladen abgebrochen (nicht an `hass` hängen)."""
+        if self._stopping:
+            coro.close()
+            return None
         return self.entry.async_create_background_task(self.hass, coro, f"{DOMAIN} {what}")
 
-    async def _safe(self, aw: Awaitable[Any]) -> None:
+    async def _safe(self, work: Callable[[], Awaitable[Any]]) -> None:
         """Hintergrundarbeit: nicht erreichbar ist kein Fehler, nur ein Debug-Eintrag.
 
         `command()` und darauf aufbauende Abläufe (Tagesablauf schreiben, Auto an) melden Unerreichbarkeit
         schon als HomeAssistantError, deshalb beides fangen.
         """
         try:
-            await aw
+            await work()
         except (ChihirosUnavailable, HomeAssistantError) as err:
             _LOGGER.debug("%s: im Hintergrund nicht erreichbar: %s", self.name, err)
 
@@ -183,7 +245,7 @@ class ChihirosDevice:
         return []
 
     async def send(self, frames: list[bytes], wait: float = 0.5, *, retry: bool = True) -> None:
-        await self.link.send(frames, wait, retry=retry)
+        await self.link.transfer(frames, wait, retry=retry)
         self.last_contact = dt_util.utcnow()
         self.async_update_listeners()
 
@@ -193,11 +255,15 @@ class ChihirosDevice:
             await self.send(frames, wait, retry=retry)
         except ChihirosUnavailable as err:
             self.async_update_listeners()
-            raise HomeAssistantError(
-                translation_domain=DOMAIN,
-                translation_key="unreachable",
-                translation_placeholders={"name": self.name, "error": str(err)},
-            ) from err
+            raise self._failure(err) from err
+
+    def _failure(self, err: ChihirosUnavailable) -> HomeAssistantError:
+        closing = isinstance(err, ChihirosClosing)
+        return HomeAssistantError(
+            translation_domain=DOMAIN,
+            translation_key="reloading" if closing else "unreachable",
+            translation_placeholders={"name": self.name} | ({} if closing else {"error": str(err)}),
+        )
 
     async def async_refresh(self) -> None:
         """Status abfragen (Unterklassen)."""
@@ -207,7 +273,7 @@ class ChihirosDevice:
         since = dt_util.utcnow()
         ids = self.link.ids
         encoded = [protocol.encode(ids, cmd, mode, params) for cmd, mode, params in frames]
-        await self.command(encoded, wait=wait)
+        await self.command(encoded, wait=wait, retry=False)  # may contain a dose: never sent twice
         return {
             "sent": [f.hex() for f in encoded],
             "received": [raw for when, raw in self.raw_frames if when >= since],
@@ -259,6 +325,8 @@ class ChihirosDevice:
         return {}
 
     def save(self) -> None:
+        if self._stopping:
+            return  # `async_stop` stores the last state, after that the file belongs to the next coordinator
         self._store.async_delay_save(self._full_dump, 2)
 
     async def _save_now(self) -> None:
@@ -330,6 +398,52 @@ def levels_at(curve: tuple[tuple[int, tuple[int, ...]], ...], minute: int) -> tu
     return points[-1][1]  # pragma: no cover – durch die Abfrage oben unerreichbar
 
 
+type _Points = list[tuple[int, tuple[int, ...]]]
+type _Red = frozenset[tuple[int, int]]  # (minutes, brightness) of the first channel: all the lamp reports
+
+
+@dataclass(slots=True)
+class _Attempt:
+    """What the last write that is not confirmed yet may have left in the lamp (stored)."""
+
+    red: _Red | None  # the points sent, None for weekday schedules (the lamp cannot be asked for these)
+    erased: datetime | None = None  # when the lamp took the erase command
+    sent: bool = False  # everything went out
+    outdated: bool = False  # another schedule is wanted by now
+    seen: _Red | None = None  # incomplete, as the lamp reported it afterwards
+
+    def as_dict(self) -> dict[str, Any]:
+        return {
+            "red": _pairs(self.red),
+            "erased": self.erased.isoformat() if self.erased else None,
+            "sent": self.sent,
+            "outdated": self.outdated,
+            "seen": _pairs(self.seen),
+        }
+
+    @classmethod
+    def from_dict(cls, data: Any) -> _Attempt | None:
+        if not isinstance(data, dict):
+            return None
+        erased = dt_util.parse_datetime(str(data.get("erased") or ""))
+        return cls(
+            _red(data.get("red")),
+            erased if erased and erased.tzinfo else None,
+            data.get("sent") is True,
+            data.get("outdated") is True,
+            _red(data.get("seen")),
+        )
+
+
+def _red(points: Iterable[Any] | None) -> _Red | None:
+    """Without midnight at 0 %: to the lamp that is an empty slot."""
+    return None if points is None else frozenset((int(t), int(v)) for t, v in points if t or v)
+
+
+def _pairs(points: _Red | None) -> list[list[int]] | None:
+    return None if points is None else [list(p) for p in sorted(points)]
+
+
 class _Superseded(Exception):
     """A newer command waits: the background work stops here and goes on later."""
 
@@ -346,7 +460,8 @@ def _user_command[**P](
     async def wrapper(self: ChihirosLight, /, *args: P.args, **kwargs: P.kwargs) -> None:
         self._pending += 1
         try:
-            async with self._writing:
+            async with self._lock:
+                self._check_open()
                 goal = self._fade_goal
                 try:
                     await func(self, *args, **kwargs)
@@ -389,16 +504,19 @@ class ChihirosLight(ChihirosDevice):
         self._fade: asyncio.Task[None] | None = None
         self._fade_goal: tuple[tuple[int, ...], datetime] | None = None  # target and end of a running transition
         self._fade_resume: CALLBACK_TYPE | None = None  # goes on with a transition a restart interrupted
-        self._writing = asyncio.Lock()  # held for a whole command (several transfers), not only for one transfer
         self._pending = 0  # commands waiting for or holding the lock
         # What the lamp may not have yet. Set and stored before sending, cleared after it was written:
         self._schedule_open = False  # the schedule in the lamp is not (certainly) the wanted one
         self._sun_due = False  # the sun cycle is to be calculated, written and switched on
         self._light_due = False  # manual channels are to be sent again
         self._maybe_auto = False  # an auto command went out: the lamp may play its schedule
+        self._attempt: _Attempt | None = None  # None: the schedule was not touched since it was last confirmed
+        self._lamp_red: _Red | None = None  # what the lamp had then, None = not known
         self._rewrite_at: datetime | None = None  # no background rewrite of the schedule before this
         self._unconfirmed = 0  # rewrites in a row after which the lamp still missed points
-        self._stopping = False
+        self._hold = False  # no more background rewrites before the next night or command
+        self._postponed = False  # a schedule to be written on purpose waits for the feeding light or a transition
+        self._restart_due = False  # Lite controller back after a power cut: only plays a schedule written again
         self._last_restore: datetime | None = None
         self.weekday_settings: list[dict[str, Any]] = []
         self.settings = LightSettings()
@@ -464,6 +582,8 @@ class ChihirosLight(ChihirosDevice):
             self.fan_last_speed = int(data.get("fan_last_speed", 100))
         self._load_feeding(data.get("feeding"))
         self._schedule_open = data.get("schedule_open") is True
+        self._attempt = _Attempt.from_dict(data.get("attempt"))
+        self._lamp_red = _red(data.get("lamp_red"))
         self._sun_due = data.get("sun_due") is True
         self._light_due = data.get("light_due") is True
         self._maybe_auto = data.get("maybe_auto") is True
@@ -507,6 +627,8 @@ class ChihirosLight(ChihirosDevice):
             if self._feed_restore
             else None,
             "schedule_open": self._schedule_open,
+            "attempt": self._attempt.as_dict() if self._attempt else None,
+            "lamp_red": _pairs(self._lamp_red),
             "sun_due": self._sun_due,
             "light_due": self._light_due,
             "maybe_auto": self._maybe_auto,
@@ -543,7 +665,8 @@ class ChihirosLight(ChihirosDevice):
         self._light_due = self.auto or self.known
         if self.auto and self.lite and self._has_schedule:
             # Lite-Controller starten ihr Auto-Programm nach Stromausfall erst mit neu geschriebenem Ablauf.
-            self._schedule_open = True
+            self._schedule_open = self._restart_due = True
+            self._hold = False
         self._background(self._sync(), "wiederherstellen")
 
     # --- Making up for what the lamp does not have yet ----------------------------------------------
@@ -552,22 +675,26 @@ class ChihirosLight(ChihirosDevice):
     def _has_schedule(self) -> bool:
         return bool(self.curve or self.weekday_settings)
 
-    def _sun_points(self) -> list[tuple[int, tuple[int, ...]]] | None:
+    def _sun_points(self) -> _Points | None:
         return self.sun_curve(dt_util.now().date()) if self._sun_due else None
 
     @property
-    def _schedule_waiting(self) -> bool:
+    def _writable(self) -> bool:
         """A schedule to write in the background (a weekday schedule only in auto mode, writing it starts auto)."""
-        if not self._schedule_open or self._unconfirmed >= UNCONFIRMED_TRIES:
-            return False
         return bool(self.curve or (self.weekday_settings and self.auto) or self._sun_points())
 
-    async def _sync(self) -> None:
+    @property
+    def _schedule_waiting(self) -> bool:
+        return self._schedule_open and not self._hold and (self._writable or self._attempt is not None)
+
+    async def _sync(self, planned: bool = False, recalculate: bool = False) -> None:
         """Background: write what is still open; if unreachable, again in a few minutes (`_settle`)."""
         self._cancel_sync_retry()
         try:
-            async with self._writing:
-                await self._bring_in_line(background=True)
+            async with self._lock:
+                if recalculate:
+                    self._recalculate()
+                await self._bring_in_line(background=True, planned=planned)
         except _Superseded:
             _LOGGER.debug("%s: a newer command goes first", self.name)
         except (ChihirosUnavailable, HomeAssistantError) as err:
@@ -575,15 +702,29 @@ class ChihirosLight(ChihirosDevice):
         finally:
             self._settle()
 
-    async def _bring_in_line(self, *, background: bool) -> None:
-        """Write the open parts from the state at this moment. The caller holds the lock."""
+    async def _bring_in_line(self, *, background: bool, planned: bool = False) -> None:
+        """Write the open parts from the state at this moment. The caller holds the lock.
+
+        `planned`: the nightly calculation, always written.
+        Everything else in the background makes up for a write that failed and looks at the lamp first.
+        """
         if background:
             self._make_way()
         now = dt_util.utcnow()
         early = background and self._rewrite_at is not None and now < self._rewrite_at
         # Writing would end a feeding light or a transition: afterwards.
         busy = self._feed_restore is not None or self._fade_goal is not None
-        if self._schedule_waiting and not early and not busy:
+        own = planned or not background
+        if own and busy and self._writable and self._attempt is None:
+            self._postponed = True
+        if (
+            self._schedule_waiting
+            and not early
+            and not busy
+            and (self._writable if own else await self._may_rewrite(now))
+        ):
+            if background:
+                self._make_way()
             await self._write_wanted_schedule(background=background)
             if background and not self._unconfirmed:
                 self._rewrite_at = now + REWRITE_GAP
@@ -596,6 +737,48 @@ class ChihirosLight(ChihirosDevice):
                 await self._command(self._write(self.levels, keep_feeding=feeding, remember=False))
             self._light_due = False
 
+    async def _may_rewrite(self, now: datetime) -> bool:
+        """Only over an empty lamp or what Home Assistant left there itself, never over a change made in the app."""
+        attempt = self._attempt
+        mine = attempt.red if attempt else self._lamp_red
+        own, self._postponed = self._postponed or self._restart_due, False
+        answered = self._snapshots
+        if self.model.sea_led and mine is not None and max(len(mine), len(self._lamp_red or ())) <= SNAPSHOT_SLOTS:
+            await self.async_refresh()
+            if self._snapshots == answered and answered:
+                self._not_confirmed()  # it has reported its points before: ask again later
+                return False
+        if self._snapshots != answered:
+            seen = _red(self.schedule_points) or frozenset()
+            rest = attempt.seen if attempt else None
+            old = seen == self._lamp_red and (attempt is None or attempt.erased is None)
+            part = attempt is not None and rest is None and seen < (mine or frozenset())
+            whole = attempt is not None and attempt.sent and attempt.outdated and seen == mine
+            if not seen or old or part or whole or seen == rest:
+                return self._writable or self._give_up()
+            if attempt is None or rest is not None or seen != mine:
+                self.note("the daily schedule was changed in the app, that stays")
+                self._schedule_open = self._sun_due = self._light_due = self._restart_due = False
+                self._attempt = self._lamp_red = None
+                self._show_incomplete(False)
+                return False
+            # The first channel is complete. The lamp says nothing about the others: go by what was sent.
+        if attempt and attempt.sent and not attempt.outdated:
+            self._confirmed()
+            return False
+        if (attempt is None and own) or (attempt and attempt.erased and now - attempt.erased <= BLIND_REWRITE):
+            return self._writable or self._give_up()
+        return self._give_up()
+
+    def _give_up(self) -> bool:
+        """Not written again unprompted: the user is told if the lamp may be left with half a schedule."""
+        self._hold = True
+        self._show_incomplete(self._attempt is not None)
+        return False
+
+    def _show_incomplete(self, show: bool) -> None:
+        _notice(self.hass, f"schedule_{self.entry.entry_id}", show, "schedule_incomplete", self.name)
+
     async def _write_wanted_schedule(self, *, background: bool, activate: bool = False) -> None:
         if points := self._sun_points():
             await self._write_curve(points, activate=True, background=background)
@@ -605,7 +788,7 @@ class ChihirosLight(ChihirosDevice):
             await self._write_weekdays(self.weekday_settings, background=background)
 
     def _make_way(self) -> None:
-        if self._pending:
+        if self._pending or self._stopping:
             raise _Superseded
 
     def _settle(self) -> None:
@@ -698,14 +881,14 @@ class ChihirosLight(ChihirosDevice):
             if step == last:
                 continue
             try:
-                async with self._writing:
+                async with self._lock:
                     await self._write(step, remember=False)
                 last = step
             except ChihirosUnavailable as err:
                 _LOGGER.debug("%s: Übergangsschritt %s/%s gescheitert: %s", self.name, i, steps, err)
         if last != target:
             try:
-                async with self._writing:
+                async with self._lock:
                     await self._write(target, remember=False)
             except ChihirosUnavailable as err:
                 _LOGGER.debug("%s: end of the transition failed, trying again later: %s", self.name, err)
@@ -761,7 +944,7 @@ class ChihirosLight(ChihirosDevice):
         self._end_feeding()
 
     @_user_command
-    async def async_set_curve(self, points: list[tuple[int, tuple[int, ...]]], activate: bool) -> None:
+    async def async_set_curve(self, points: _Points, activate: bool) -> None:
         """Tagesablauf in die Lampe schreiben: je Stützpunkt Uhrzeit + alle Kanäle in %."""
         if not 2 <= len(points) <= MAX_CURVE_POINTS or len({t for t, _ in points}) != len(points):
             raise ServiceValidationError(
@@ -773,44 +956,82 @@ class ChihirosLight(ChihirosDevice):
             self._cancel_fade()
         await self._write_curve(sorted(points), activate=activate, background=False)
 
-    async def _write_curve(
-        self, points: list[tuple[int, tuple[int, ...]]], *, activate: bool, background: bool
-    ) -> None:
-        """Erase the schedule, write the points and check them. If that fails, the previous one stays wanted."""
-        await self._open_schedule(activate, background)
+    async def _write_curve(self, points: _Points, *, activate: bool, background: bool) -> None:
+        """Write the points and check them."""
+        red = self.model.wire.index(0)
+        mine = _red((t, self._device_levels(lv)[red]) for t, lv in points)
+        await self._write_schedule(self._curve_frames(points), mine, activate=activate, background=background)
+        self.curve, self.weekday_settings = tuple(points), []
+        self.async_update_listeners()
+        await self._check_curve(points, background)
+        self.note(f"daily schedule with {len(points)} points saved" + (", auto on" if activate else ""))
+
+    async def _write_schedule(self, frames: list[bytes], red: _Red | None, *, activate: bool, background: bool) -> None:
+        """Erase the schedule and write another one. If that fails, the previous one stays wanted.
+
+        What the lamp may have is stored before every step: Home Assistant can stop at any point.
+        """
+        before = self._schedule_open, self._attempt, self._maybe_auto
+        previous, attempt = self._attempt, _Attempt(red)
+        since = previous.erased if background and previous else None  # the time limit counts from the first
+        # Until the lamp takes the erase command it can still have what an earlier attempt left there.
+        self._attempt = replace(previous, outdated=True) if previous else attempt
+        self._schedule_open = True
+        self._maybe_auto = self._maybe_auto or activate
+        if not background:
+            self._start_over()
+        await self._save_now()
         try:
-            # Erst löschen und kurz warten: direkt danach gesendete Punkte verschluckt die Lampe manchmal
-            # (08.10.2026: 08:59/09:00 fehlten → Rot blendete nachts Richtung Tageswert, Lampe glomm pink).
-            await self.command([protocol.reset_auto(self.link.ids)], wait=RESET_PAUSE)
+            try:
+                # Erst löschen und kurz warten: direkt danach gesendete Punkte verschluckt die Lampe manchmal
+                # (08.10.2026: 08:59/09:00 fehlten → Rot blendete nachts Richtung Tageswert, Lampe glomm pink).
+                await self.command([protocol.reset_auto(self.link.ids)], wait=RESET_PAUSE)
+            except HomeAssistantError as err:
+                if _untouched(err):
+                    self._schedule_open, self._attempt, self._maybe_auto = before
+                raise
+            attempt.erased = since or dt_util.utcnow()
+            self._attempt = attempt
+            self._restart_due = False
+            await self._save_now()
             if background:
                 self._make_way()
-            await self.command(self._curve_frames(points), wait=0.5)
+            await self.command(frames, wait=0.5)
             if background:
                 self._make_way()
             if activate:
                 await self._switch_to_auto()
         except HomeAssistantError:
-            self._light_due = self._light_due or (activate and not self.auto and self.known)
+            self._light_due = self._light_due or (activate and self._maybe_auto and not self.auto and self.known)
             raise
-        self._schedule_taken(tuple(points), [])
-        self.async_update_listeners()
-        await self._check_curve(points, background)
-        self.note(f"daily schedule with {len(points)} points saved" + (", auto on" if activate else ""))
+        attempt.sent = True
+        self._sun_due = self._sun_due and attempt.outdated  # outdated: a setting was changed while it was written
+        self._show_incomplete(False)
 
-    async def _open_schedule(self, activate: bool, background: bool) -> None:
-        """From here on the lamp may have no, half or another schedule: remembered before the first transfer."""
-        self._schedule_open = True
-        self._maybe_auto = self._maybe_auto or activate
-        if not background:
-            self._unconfirmed = 0
-        await self._save_now()
+    def _start_over(self) -> None:
+        """New orders: waiting times from earlier attempts no longer count."""
+        self._unconfirmed, self._rewrite_at, self._hold = 0, None, False
+        self._cancel_sync_retry()
 
-    def _schedule_taken(self, curve: tuple[tuple[int, tuple[int, ...]], ...], weekdays: list[dict[str, Any]]) -> None:
-        self.curve, self.weekday_settings = curve, weekdays
-        self._sun_due = False
+    def _confirmed(self, reported: _Red | None = None) -> None:
+        """The lamp has the wanted schedule, as far as it can be asked."""
+        outdated = False
+        if self._attempt:
+            self._lamp_red = reported or self._attempt.red
+            outdated = self._attempt.outdated
+        self._attempt = None
+        self._schedule_open, self._hold = outdated, False
+        self._unconfirmed = 0
+        self._show_incomplete(False)
 
-    async def _check_curve(self, points: list[tuple[int, tuple[int, ...]]], background: bool) -> None:
+    def _not_confirmed(self) -> None:
+        self._unconfirmed += 1
+        self._rewrite_at = dt_util.utcnow() + UNCONFIRMED_GAP * 2 ** (min(self._unconfirmed, UNCONFIRMED_TRIES) - 1)
+        self._hold = self._unconfirmed >= UNCONFIRMED_TRIES
+
+    async def _check_curve(self, points: _Points, background: bool) -> None:
         """Ask the lamp for its points and write missing ones again; the schedule stays open until they are there."""
+        answered = self._snapshots
         try:
             missing = await self._missing_points(points)
             for _ in range(CURVE_RETRIES):
@@ -822,21 +1043,21 @@ class ChihirosLight(ChihirosDevice):
                 await self.command([*self._curve_frames(missing), *again], wait=0.5)
                 missing = await self._missing_points(points)
         except HomeAssistantError as err:
-            _LOGGER.debug("%s: daily schedule not checked, writing it again later: %s", self.name, err)
+            _LOGGER.debug("%s: daily schedule not checked, looking again later: %s", self.name, err)
             return
+        if missing == []:
+            self._confirmed(_red(self.schedule_points) if self._snapshots != answered else None)
+            return
+        self._not_confirmed()
         if missing is None:
             self.note("daily schedule not confirmed by the lamp", logging.DEBUG)
-        elif not missing:
-            self._schedule_open = False
-            self._unconfirmed = 0
             return
-        self._unconfirmed += 1
-        self._rewrite_at = dt_util.utcnow() + UNCONFIRMED_GAP * 2 ** (self._unconfirmed - 1)
-        if missing:
-            times = ", ".join(f"{t // 60:02d}:{t % 60:02d}" for t, _ in missing)
-            self.note(f"daily schedule incomplete in the lamp, missing: {times}", logging.WARNING)
+        if self._attempt:
+            self._attempt.seen = _red(self.schedule_points)
+        times = ", ".join(f"{t // 60:02d}:{t % 60:02d}" for t, _ in missing)
+        self.note(f"daily schedule incomplete in the lamp, missing: {times}", logging.WARNING)
 
-    def _curve_frames(self, points: list[tuple[int, tuple[int, ...]]]) -> list[bytes]:
+    def _curve_frames(self, points: _Points) -> list[bytes]:
         ids = self.link.ids
         return [
             protocol.curve_point(ids, ch, t, self._device_levels(lv)[ch_index], sea_led=self.model.sea_led)
@@ -844,9 +1065,7 @@ class ChihirosLight(ChihirosDevice):
             for t, lv in points
         ]
 
-    async def _missing_points(
-        self, points: list[tuple[int, tuple[int, ...]]]
-    ) -> list[tuple[int, tuple[int, ...]]] | None:
+    async def _missing_points(self, points: _Points) -> _Points | None:
         """Punkte, die laut Snapshot der Lampe fehlen. Die Lampe meldet nur Kanal 0 und höchstens 8 Punkte.
 
         Nur bei der SeaLed-Familie prüfbar: BleLed-Lampen runden auf halbe Stunden.
@@ -885,9 +1104,9 @@ class ChihirosLight(ChihirosDevice):
         await self._write_weekdays(settings, background=False)
 
     async def _write_weekdays(self, settings: list[dict[str, Any]], *, background: bool) -> None:
-        """Erase, write and switch to auto in one transfer. The lamp cannot be asked for these."""
+        """The lamp cannot be asked for these."""
         ids = self.link.ids
-        frames = [protocol.reset_auto(ids)]
+        frames = []
         for item in settings:
             # in der Reihenfolge der Kanalnummern (Rot/Weiß = 0 …), Rest füllt weekday_setting mit 255
             mine = self._device_levels(tuple(item.get(n, 0) for n in self.model.channel_names))
@@ -902,16 +1121,9 @@ class ChihirosLight(ChihirosDevice):
                     levels,
                 )
             )
-        frames.append(protocol.auto_mode(ids))
-        await self._open_schedule(True, background)
-        try:
-            await self.command(frames, wait=1.0)
-        except HomeAssistantError:
-            self._light_due = self._light_due or (not self.auto and self.known)
-            raise
-        self._schedule_open = False
-        self._schedule_taken((), settings)
-        self._auto_is_on()
+        await self._write_schedule(frames, None, activate=True, background=background)
+        self.curve, self.weekday_settings = (), settings
+        self._confirmed()
         self.note(f"{len(settings)} weekday schedules saved, auto on")
         self.async_update_listeners()
 
@@ -951,7 +1163,7 @@ class ChihirosLight(ChihirosDevice):
     async def _finish_feeding(self) -> None:
         """Back to the state before feeding; if the lamp is unreachable, `_settle` tries again until it worked."""
         try:
-            async with self._writing:
+            async with self._lock:
                 if self._feed_restore is None or self.feeding_until is not None:
                     return  # another command ended the feeding light or started it again
                 was_auto, levels = self._feed_restore
@@ -988,7 +1200,7 @@ class ChihirosLight(ChihirosDevice):
 
     # --- Sonnenverlauf und nächtliche Pflege -------------------------------------------------------
 
-    def sun_curve(self, day: date) -> list[tuple[int, tuple[int, ...]]] | None:
+    def sun_curve(self, day: date) -> _Points | None:
         """Tagesablauf nach der echten Sonne am Standort, begrenzt auf frühestens/spätestens."""
         st = self.settings
         rise = get_astral_event_date(self.hass, "sunrise", day)
@@ -1022,13 +1234,16 @@ class ChihirosLight(ChihirosDevice):
         """Dimming or sun times changed: the schedule in the lamp is outdated, in manual mode the channels too."""
         self._sun_due = self.settings.sun_on
         self._schedule_open = self._schedule_open or self._has_schedule or self._sun_due
+        if self._attempt:
+            self._attempt.outdated = True
         self._light_due = self._light_due or (self.known and not self.auto)
-        self._unconfirmed = 0
+        self._start_over()
         self.save()
 
     @_user_command
     async def _apply_settings(self) -> None:
         """If this fails the setting stays stored, and the lamp gets it later."""
+        self._recalculate()  # again: a write that was running meanwhile was still made with the old settings
         if self._sun_points():
             self._cancel_fade()
         await self._bring_in_line(background=False)
@@ -1044,7 +1259,11 @@ class ChihirosLight(ChihirosDevice):
             self.save()
         if st.sun_on or st.acclim_on or finished:
             self._recalculate()
-            self._background(self._sync(), "nachts")
+            self._background(self._sync(planned=True, recalculate=True), "nachts")
+        elif self._schedule_open:
+            # Nothing new, but the lamp does not have it: one more look per night. Not begun at all = write as planned.
+            self._rewrite_at, self._hold = None, False
+            self._background(self._sync(planned=self._attempt is None), "nachts")
 
     async def async_start(self) -> None:
         await super().async_start()
@@ -1063,7 +1282,7 @@ class ChihirosLight(ChihirosDevice):
     @callback
     def _regular_contact(self, _now: datetime) -> None:
         """Stündlich: Status holen; die Verbindung stellt dabei die Uhr (wichtig für den Tagesablauf)."""
-        self._background(self._safe(self.async_refresh()), "regelmäßiger Kontakt")
+        self._background(self._safe(self.async_refresh), "regelmäßiger Kontakt")
 
     @callback
     def _program_tick(self, _now: datetime) -> None:
@@ -1073,6 +1292,7 @@ class ChihirosLight(ChihirosDevice):
 
     # --- Lüfter (WRGB VIVID III) -------------------------------------------------------------------
 
+    @_exclusive
     async def async_set_fan_speed(self, percent: int) -> None:
         """Lüfter manuell; 1–24 % hebt die App auf 25 % an, 0 = aus."""
         percent = max(models.FAN_MIN_SPEED, percent) if percent > 0 else 0
@@ -1083,6 +1303,7 @@ class ChihirosLight(ChihirosDevice):
         self.save()
         self.async_update_listeners()
 
+    @_exclusive
     async def async_set_fan_auto(self) -> None:
         await self.command([protocol.fan_auto(self.link.ids)])
         self.fan_auto = True
@@ -1094,21 +1315,17 @@ class ChihirosLight(ChihirosDevice):
             await aw
         except ChihirosUnavailable as err:
             self.async_update_listeners()
-            raise HomeAssistantError(
-                translation_domain=DOMAIN,
-                translation_key="unreachable",
-                translation_placeholders={"name": self.name, "error": str(err)},
-            ) from err
+            raise self._failure(err) from err
 
-    async def async_stop(self) -> None:
-        self._stopping = True
+    def _cancel_timers(self) -> None:
+        super()._cancel_timers()
         goal = self._fade_goal
         self._cancel_fade()
         self._fade_goal = goal  # stored, the transition goes on after the restart
         self._cancel_sync_retry()
         if self._feed_cancel:
             self._feed_cancel()
-        await super().async_stop()
+            self._feed_cancel = None
 
 
 @dataclass(slots=True)
@@ -1130,6 +1347,7 @@ class PumpCounters:
     refill_ha_ml: float = 0.0  # HA-Zähler beim Auffüllen (falls die Pumpe nichts meldet)
     refill_start_ml: float | None = None  # Inhalt beim Auffüllen, None = voll (Behältergröße)
     notified: bool = False  # Push „Behälter fast leer“ schon geschickt (bis zum nächsten Auffüllen)
+    plan_open: bool = False  # the last plan command broke off: the pump may have none or half a plan
     plan: dict[str, Any] | None = None  # zuletzt gesetzter Plan (nur Anzeige – die Pumpe meldet ihn nicht)
 
 
@@ -1138,6 +1356,7 @@ class ChihirosDoser(ChihirosDevice):
 
     kind = "doser"
     model_name = "Dosing Pump"
+    stop_wait = STOP_WAIT_DOSER
 
     def __init__(self, hass: HomeAssistant, entry: ConfigEntry, address: str, name: str) -> None:
         super().__init__(hass, entry, address, name)
@@ -1173,12 +1392,13 @@ class ChihirosDoser(ChihirosDevice):
 
     async def async_start(self) -> None:
         await super().async_start()
+        self._check_plans()
         self._unsubs.append(async_track_time_interval(self.hass, self._poll, DOSER_POLL))
 
     @callback
     def _poll(self, _now: datetime) -> None:
         self._roll_day()
-        self._background(self._safe(self.async_refresh()), "Zähler abfragen")
+        self._background(self._safe(self.async_refresh), "Zähler abfragen")
 
     async def async_refresh(self) -> None:
         await self.send(protocol.dosing_auth(self.link.ids), wait=1.5)
@@ -1219,6 +1439,7 @@ class ChihirosDoser(ChihirosDevice):
                 translation_placeholders={"count": str(self.pump_count)},
             )
 
+    @_exclusive
     async def async_dose(self, pump: int, ml: float | None = None) -> None:
         self._check(pump)
         amount = self.pumps[pump - 1].volume if ml is None else ml
@@ -1234,7 +1455,8 @@ class ChihirosDoser(ChihirosDevice):
         self._check_containers()
         # Die Pumpe läuft noch: Zähler kurz danach neu lesen (ein Timer, eine weitere Dosis ersetzt ihn).
         self._cancel_recheck()
-        self._recheck = async_call_later(self.hass, 60, self._recheck_counters)
+        if not self._stopping:
+            self._recheck = async_call_later(self.hass, 60, self._recheck_counters)
 
     @callback
     def _recheck_counters(self, now: datetime) -> None:
@@ -1246,10 +1468,11 @@ class ChihirosDoser(ChihirosDevice):
             self._recheck()
             self._recheck = None
 
-    async def async_stop(self) -> None:
+    def _cancel_timers(self) -> None:
+        super()._cancel_timers()
         self._cancel_recheck()
-        await super().async_stop()
 
+    @_exclusive
     async def async_calibrate(self, pump: int, seconds: int | None, measured_ml: float | None) -> None:
         self._check(pump)
         await self.command([protocol.calibrate(self.link.ids, pump - 1, seconds, measured_ml)], retry=False)
@@ -1259,9 +1482,38 @@ class ChihirosDoser(ChihirosDevice):
             self.save()
         self.async_update_listeners()
 
+    async def _write_plan(self, pump: int, frames: list[bytes], wait: float) -> None:
+        """Every plan command erases first. If it breaks off, the plan counts as unknown until the user sends one.
+
+        Home Assistant never writes it again on its own: doses could be given twice.
+        """
+        p = self.pumps[pump - 1]
+        before = p.plan, p.plan_open
+        p.plan, p.plan_open = None, True
+        await self._save_now()  # also if Home Assistant stops halfway
+        try:
+            await self.command(frames, wait=wait)
+            p.plan_open = False
+        except HomeAssistantError as err:
+            if _untouched(err):
+                p.plan, p.plan_open = before
+            else:
+                self.note(f"pump {pump}: plan command broke off, the plan in the pump may be incomplete")
+            raise
+        finally:
+            self.save()
+            self._check_plans()
+            self.async_update_listeners()
+
+    @callback
+    def _check_plans(self) -> None:
+        for n, p in enumerate(self.pumps, 1):
+            _notice(self.hass, f"plan_{self.entry.entry_id}_{n}", p.plan_open, "plan_incomplete", self.name, n)
+
     async def async_program(self, pump: int, times: list[int], ml_each: float) -> None:
         await self.async_plan(pump, "daily", doses=[(t, ml_each) for t in times])
 
+    @_exclusive
     async def async_plan(
         self,
         pump: int,
@@ -1294,7 +1546,7 @@ class ChihirosDoser(ChihirosDevice):
             raise ServiceValidationError(
                 translation_domain=DOMAIN, translation_key="bad_plan", translation_placeholders={"error": str(err)}
             ) from err
-        await self.command(frames, wait=1.0)
+        await self._write_plan(pump, frames, 1.0)
         p.active = True
         p.plan = {
             "mode": mode,
@@ -1308,14 +1560,15 @@ class ChihirosDoser(ChihirosDevice):
         self.save()
         self.async_update_listeners()
 
+    @_exclusive
     async def async_clear_program(self, pump: int) -> None:
         self._check(pump)
-        await self.command([protocol.reset_program(self.link.ids, pump - 1)])
-        self.pumps[pump - 1].plan = None
+        await self._write_plan(pump, [protocol.reset_program(self.link.ids, pump - 1)], 0.5)
         self.note(f"pump {pump}: plan cleared")
         self.save()
         self.async_update_listeners()
 
+    @_exclusive
     async def async_set_channel_state(
         self, pump: int, *, active: bool | None = None, compensate: bool | None = None
     ) -> None:
@@ -1329,6 +1582,7 @@ class ChihirosDoser(ChihirosDevice):
         self.save()
         self.async_update_listeners()
 
+    @_exclusive
     async def async_set_delay(self, on: bool) -> None:
         await self.command([protocol.dosing_delay(self.link.ids, on)])
         self.delay = on
@@ -1436,7 +1690,7 @@ class ChihirosDoser(ChihirosDevice):
         """Einmalige Push-Nachricht unter der eingestellten Schwelle (Optionen); neu erst nach dem Auffüllen."""
         p = self.pumps[pump - 1]
         target = str(self.entry.options.get(CONF_NOTIFY) or "")
-        if left is None or not cap:
+        if left is None or not cap or self._stopping:
             return
         percent = float(self.entry.options.get(CONF_NOTIFY_PERCENT, DEFAULT_NOTIFY_PERCENT))
         low = left <= cap * percent / 100
@@ -1480,6 +1734,7 @@ class ChihirosDoser(ChihirosDevice):
         except (HomeAssistantError, vol.Invalid) as err:
             _LOGGER.warning("%s: Push über %s fehlgeschlagen: %s", self.name, target, err)
 
+    @_exclusive
     async def async_reset_totals(self, pump: int) -> None:
         self._check(pump)
         await self.command(
@@ -1498,6 +1753,28 @@ class ChihirosDoser(ChihirosDevice):
         self.pumps[pump - 1].volume = ml
         self.save()
         self.async_update_listeners()
+
+
+def _untouched(err: HomeAssistantError) -> bool:
+    """The failed command certainly sent nothing to the device."""
+    return isinstance(err.__cause__, ChihirosUnavailable) and err.__cause__.untouched
+
+
+@callback
+def _notice(hass: HomeAssistant, issue: str, show: bool, key: str, name: str, pump: int = 0) -> None:
+    """Show or remove a repair notice."""
+    if not show:
+        ir.async_delete_issue(hass, DOMAIN, issue)
+        return
+    ir.async_create_issue(
+        hass,
+        DOMAIN,
+        issue,
+        is_fixable=False,
+        severity=ir.IssueSeverity.WARNING,
+        translation_key=key,
+        translation_placeholders={"name": name} | ({"pump": str(pump)} if pump else {}),
+    )
 
 
 async def _sleep(hass: HomeAssistant, seconds: float) -> None:

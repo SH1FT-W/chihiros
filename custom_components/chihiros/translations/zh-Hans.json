@@ -225,6 +225,9 @@
     "unreachable": {
       "message": "无法连接 {name}：{error}"
     },
+    "reloading": {
+      "message": "{name} 正在重新加载，命令已中断。请稍后重新发送。"
+    },
     "bad_points": {
       "message": "计划无效：需要 2 到 {max} 个时间点，每个时间只能出现一次。"
     },
@@ -489,6 +492,14 @@
     "container_low_no_days": {
       "title": "{name}：泵 {pump} 的容器即将用完",
       "description": "泵 {pump} 的容器中约剩 {ml} ml。补充后按下“泵 {pump} 容器已补充”，此通知即会消失。"
+    },
+    "schedule_incomplete": {
+      "title": "{name}：每日计划可能不完整",
+      "description": "写入每日计划时连接中断，灯具中可能只有部分计划或没有计划。Home Assistant 不会自行重新写入，因为它无法判断您之后是否在应用中更改过计划。要重新发送，请打开自动模式（即使已经打开），或执行设置计划的操作。之后此提示会消失。"
+    },
+    "plan_incomplete": {
+      "title": "{name}：泵 {pump} 的加药计划可能不完整",
+      "description": "更改泵 {pump} 的加药计划时连接中断，泵中可能只有部分计划或没有计划。Home Assistant 不会自行重新写入，以免重复加药。请在应用中检查计划，或使用操作“设置加液程序”或“清除加液程序”重新设置。之后此提示会消失。"
     }
   },
   "options": {

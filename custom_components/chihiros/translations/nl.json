@@ -225,6 +225,9 @@
     "unreachable": {
       "message": "{name} onbereikbaar: {error}"
     },
+    "reloading": {
+      "message": "{name} wordt opnieuw geladen, de opdracht is afgebroken. Stuur hem zo meteen opnieuw."
+    },
     "bad_points": {
       "message": "Ongeldig schema: 2 tot {max} punten, elk tijdstip slechts één keer."
     },
@@ -489,6 +492,14 @@
     "container_low_no_days": {
       "title": "{name}: reservoir van pomp {pump} bijna leeg",
       "description": "Nog ongeveer {ml} ml in het reservoir van pomp {pump}. Druk na het bijvullen op \"Pomp {pump} reservoir bijgevuld\" en deze melding verdwijnt."
+    },
+    "schedule_incomplete": {
+      "title": "{name}: dagschema is mogelijk onvolledig",
+      "description": "De verbinding viel weg tijdens het schrijven van het dagschema. De lamp heeft het daardoor misschien maar deels of helemaal niet. Home Assistant schrijft het niet vanzelf opnieuw, omdat het niet kan zien of je het schema sindsdien in de app hebt gewijzigd. Zet de automatische modus aan (ook als die al aan staat) of voer de actie uit die je schema instelt om het opnieuw te sturen. Daarna verdwijnt deze melding."
+    },
+    "plan_incomplete": {
+      "title": "{name}: doseerplan van pomp {pump} is mogelijk onvolledig",
+      "description": "De verbinding viel weg tijdens het wijzigen van het doseerplan van pomp {pump}. De pomp heeft het daardoor misschien maar deels of helemaal niet. Home Assistant schrijft het niet vanzelf opnieuw, zodat er niets dubbel wordt gedoseerd. Controleer het plan in de app of stel het opnieuw in met de actie \"Doseerprogramma instellen\" of \"Doseerprogramma wissen\". Daarna verdwijnt deze melding."
     }
   },
   "options": {

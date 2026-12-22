@@ -7,6 +7,7 @@ from typing import Any
 
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
+from homeassistant.util import dt as dt_util
 import pytest
 
 from custom_components.chihiros.ble import ChihirosUnavailable
@@ -50,7 +51,8 @@ async def lose(dev: Any, command: Any, after: int = 1) -> None:
 
 
 @pytest.fixture
-async def auto(hass: HomeAssistant, light):
+async def auto(hass: HomeAssistant, light, freezer):
+    freezer.move_to(dt_util.now().replace(hour=12))  # not across the nightly calculation at 03:00
     await call(hass, DOMAIN, "set_channels", MANUAL)
     await call(hass, DOMAIN, "set_auto_curve", {"entity_id": LIGHT, "points": POINTS})
     return light.runtime_data

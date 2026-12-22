@@ -225,6 +225,9 @@
     "unreachable": {
       "message": "{name} unreachable: {error}"
     },
+    "reloading": {
+      "message": "{name} is being reloaded, the command was broken off. Please send it again in a moment."
+    },
     "bad_points": {
       "message": "Invalid schedule: 2 to {max} points, each time only once."
     },
@@ -489,6 +492,14 @@
     "container_low_no_days": {
       "title": "{name}: container of pump {pump} almost empty",
       "description": "About {ml} ml left in the container of pump {pump}. After refilling press \"Pump {pump} container refilled\" and this notice disappears."
+    },
+    "schedule_incomplete": {
+      "title": "{name}: daily schedule may be incomplete",
+      "description": "The connection broke off while the daily schedule was being written, so the lamp may have only a part of it or none. Home Assistant does not write it again on its own, because it cannot tell whether you changed the schedule in the app since then. To send it again, switch auto mode on (also if it is on already) or run the action that sets your schedule. This notice then disappears."
+    },
+    "plan_incomplete": {
+      "title": "{name}: dosing plan of pump {pump} may be incomplete",
+      "description": "The connection broke off while the dosing plan of pump {pump} was being changed, so the pump may have only a part of it or none. Home Assistant does not write it again on its own, so that nothing is dosed twice. Check the plan in the app, or set it again with the action \"Set dosing program\" or \"Clear dosing program\". This notice then disappears."
     }
   },
   "options": {

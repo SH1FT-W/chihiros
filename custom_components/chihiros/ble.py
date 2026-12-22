@@ -33,6 +33,7 @@ from . import protocol
 from .const import (
     BATCH_GAP,
     CUSTOM_NOTIFY_CHAR,
+    DROP_TIMEOUT,
     HM10_RX_CHAR,
     IDLE_DISCONNECT,
     OP_TIMEOUT,
@@ -51,6 +52,12 @@ class ChihirosUnavailable(Exception):
 
     The message is shown to users as is (action error, `last_error` attribute), so it is plain English.
     """
+
+    untouched = False  # True: certainly nothing of this transfer reached the device
+
+
+class ChihirosClosing(ChihirosUnavailable):
+    """The integration is being reloaded or unloaded: nothing is sent any more."""
 
 
 class ChihirosLink:
@@ -73,6 +80,9 @@ class ChihirosLink:
         self._client: BleakClientWithServiceCache | None = None
         self._write_char: BleakGATTCharacteristic | None = None
         self._lock = asyncio.Lock()
+        self._running: set[asyncio.Task[None]] = set()
+        self._wrote = False  # the running transfer has begun to write its frames
+        self.closing = False
         self._idle: asyncio.TimerHandle | None = None
         self.connects = 0
         self.failures = 0
@@ -82,6 +92,35 @@ class ChihirosLink:
     def connected(self) -> bool:
         return bool(self._client and self._client.is_connected)
 
+    async def transfer(self, frames: Sequence[bytes], wait: float = 0.5, *, retry: bool = True) -> None:
+        """`send`, but `abort` can break it off without cancelling the caller (an automation, for example)."""
+        self._check_open()
+        task = self.hass.async_create_background_task(self.send(frames, wait, retry=retry), f"chihiros {self.name}")
+        self._running.add(task)
+        try:
+            await task
+        except asyncio.CancelledError:
+            caller = asyncio.current_task()
+            if self.closing and not (caller and caller.cancelling()):
+                raise ChihirosClosing("the integration is being reloaded") from None
+            raise
+        finally:
+            self._running.discard(task)
+
+    def _check_open(self) -> None:
+        if self.closing:
+            err = ChihirosClosing("the integration is being reloaded")
+            err.untouched = True
+            raise err
+
+    async def abort(self) -> None:
+        """Break off whatever is running. Returns once it has ended."""
+        self.closing = True
+        if self._running:
+            for task in self._running:
+                task.cancel()
+            await asyncio.wait(self._running, timeout=2 * DROP_TIMEOUT)
+
     async def send(self, frames: Sequence[bytes], wait: float = 0.5, *, retry: bool = True) -> None:
         """Rahmen schicken; danach `wait` Sekunden auf Rückmeldungen warten.
 
@@ -89,7 +128,9 @@ class ChihirosLink:
         Versuch könnte sonst zweimal dosieren, wenn der erste angekommen ist, die Antwort aber nicht.
         """
         async with self._lock:
+            self._check_open()
             self._cancel_idle()
+            self._wrote = False
             try:
                 # Ohne retry gibt es nur den letzten Versuch: ein Fehler endet dann sofort als ChihirosUnavailable.
                 attempts = (1, LAST_ATTEMPT) if retry else (LAST_ATTEMPT,)
@@ -113,6 +154,7 @@ class ChihirosLink:
                 self._failed(f"timed out after {OP_TIMEOUT} s")
                 raise ChihirosUnavailable(f"timed out after {OP_TIMEOUT} s") from err
             except ChihirosUnavailable as err:
+                err.untouched = not self._wrote
                 self._failed(str(err))
                 raise
             except asyncio.CancelledError:
@@ -137,6 +179,7 @@ class ChihirosLink:
             for i, frame in enumerate(frames):
                 if i:
                     await asyncio.sleep(BATCH_GAP)
+                self._wrote = True
                 await client.write_gatt_char(char, frame, False)
 
     async def _connect(self) -> None:
@@ -156,7 +199,7 @@ class ChihirosLink:
         services = client.services
         write = services.get_characteristic(HM10_RX_CHAR) or services.get_characteristic(UART_RX_CHAR)
         if write is None:
-            await client.disconnect()
+            await self._close(client)
             raise ChihirosUnavailable("write characteristic missing")
         if write.uuid.lower() == UART_RX_CHAR.lower():
             notify = services.get_characteristic(UART_TX_CHAR)
@@ -209,10 +252,15 @@ class ChihirosLink:
     async def _drop(self) -> None:
         client, self._client, self._write_char = self._client, None, None
         if client is not None:
-            try:
+            await self._close(client)
+
+    async def _close(self, client: BleakClientWithServiceCache) -> None:
+        """Never fails and never hangs: the caller holds the lock."""
+        try:
+            async with asyncio.timeout(DROP_TIMEOUT):
                 await client.disconnect()
-            except Exception as err:  # noqa: BLE001 – Trennen darf nie selbst scheitern
-                _LOGGER.debug("%s: Trennen gescheitert: %s", self.name, err)
+        except Exception as err:  # noqa: BLE001 – closing must never fail itself
+            _LOGGER.debug("%s: disconnecting failed: %s %s", self.name, type(err).__name__, err)
 
     async def disconnect(self) -> None:
         self._cancel_idle()

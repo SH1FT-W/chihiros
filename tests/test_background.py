@@ -111,6 +111,7 @@ async def test_advertisements_update_only_on_change(hass: HomeAssistant, light, 
 
 
 async def test_unload_cancels_background_work(hass: HomeAssistant, light, devices: FakeDevices, bt: FakeBluetooth):
+    light.runtime_data.stop_wait = 0.05  # a transfer that hangs is broken off after this
     await call(hass, DOMAIN, "set_channels", {"entity_id": LIGHT, "red": 10, "green": 10, "blue": 10})
     started = asyncio.Event()
 
@@ -126,7 +127,7 @@ async def test_unload_cancels_background_work(hass: HomeAssistant, light, device
         task = next(iter(light._background_tasks))
         assert await hass.config_entries.async_unload(light.entry_id)
         await hass.async_block_till_done()
-    assert task.cancelled()
+    assert task.done() and task.exception() is None
 
 
 async def test_doser_unload_cancels_poll(hass: HomeAssistant, doser, devices: FakeDevices, freezer):
@@ -142,7 +143,7 @@ async def test_doser_unload_cancels_poll(hass: HomeAssistant, doser, devices: Fa
         task = next(iter(doser._background_tasks))
         assert await hass.config_entries.async_unload(doser.entry_id)
         await hass.async_block_till_done()
-    assert task.cancelled()
+    assert task.done() and task.exception() is None
 
 
 async def test_low_container_push_is_cancelled_on_unload(hass: HomeAssistant, doser, devices: FakeDevices, freezer):

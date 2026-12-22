@@ -276,6 +276,8 @@ async def async_unload_entry(hass: HomeAssistant, entry: ChihirosConfigEntry) ->
 
 
 async def async_remove_entry(hass: HomeAssistant, entry: ChihirosConfigEntry) -> None:
-    """Beim Löschen keine „Behälter fast leer“-Hinweise des Geräts zurücklassen."""
+    """Leave no repair notices of the device behind."""
+    ir.async_delete_issue(hass, DOMAIN, f"schedule_{entry.entry_id}")
     for n in range(1, 9):
         ir.async_delete_issue(hass, DOMAIN, f"container_{entry.entry_id}_{n}")
+        ir.async_delete_issue(hass, DOMAIN, f"plan_{entry.entry_id}_{n}")

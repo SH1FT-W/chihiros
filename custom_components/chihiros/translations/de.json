@@ -225,6 +225,9 @@
     "unreachable": {
       "message": "{name} nicht erreichbar: {error}"
     },
+    "reloading": {
+      "message": "{name} wird gerade neu geladen, der Befehl wurde abgebrochen. Bitte gleich noch einmal senden."
+    },
     "bad_points": {
       "message": "Ungültiger Tagesablauf: 2 bis {max} Stützpunkte, jede Uhrzeit nur einmal."
     },
@@ -489,6 +492,14 @@
     "container_low_no_days": {
       "title": "{name}: Behälter von Pumpe {pump} fast leer",
       "description": "Im Behälter von Pumpe {pump} sind noch etwa {ml} ml. Nach dem Auffüllen den Knopf „Pumpe {pump} Behälter aufgefüllt“ drücken – dann verschwindet dieser Hinweis."
+    },
+    "schedule_incomplete": {
+      "title": "{name}: Tagesablauf ist vielleicht unvollständig",
+      "description": "Beim Schreiben des Tagesablaufs ist die Verbindung abgebrochen. Die Lampe hat ihn deshalb vielleicht nur teilweise oder gar nicht. Home Assistant schreibt ihn nicht von selbst neu, weil es nicht erkennen kann, ob du den Ablauf seitdem in der App geändert hast. Zum erneuten Senden den Auto-Modus einschalten (auch wenn er schon an ist) oder die Aktion ausführen, die deinen Ablauf setzt. Dann verschwindet dieser Hinweis."
+    },
+    "plan_incomplete": {
+      "title": "{name}: Dosierplan von Pumpe {pump} ist vielleicht unvollständig",
+      "description": "Beim Ändern des Dosierplans von Pumpe {pump} ist die Verbindung abgebrochen. Die Pumpe hat ihn deshalb vielleicht nur teilweise oder gar nicht. Home Assistant schreibt ihn nicht von selbst neu, damit nichts doppelt dosiert wird. Prüfe den Plan in der App oder setze ihn neu mit der Aktion „Dosierplan setzen“ oder „Dosierplan löschen“. Dann verschwindet dieser Hinweis."
     }
   },
   "options": {

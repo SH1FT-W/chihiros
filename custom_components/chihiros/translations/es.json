@@ -225,6 +225,9 @@
     "unreachable": {
       "message": "{name} no está accesible: {error}"
     },
+    "reloading": {
+      "message": "{name} se está recargando y el comando se ha interrumpido. Envíalo de nuevo en un momento."
+    },
     "bad_points": {
       "message": "Programa no válido: de 2 a {max} puntos, cada hora solo una vez."
     },
@@ -489,6 +492,14 @@
     "container_low_no_days": {
       "title": "{name}: recipiente de la bomba {pump} casi vacío",
       "description": "Quedan unos {ml} ml en el recipiente de la bomba {pump}. Tras rellenarlo, pulsa «Bomba {pump}: recipiente rellenado» y este aviso desaparecerá."
+    },
+    "schedule_incomplete": {
+      "title": "{name}: el programa diario puede estar incompleto",
+      "description": "La conexión se cortó mientras se escribía el programa diario. Puede que la lámpara solo tenga una parte o nada. Home Assistant no lo vuelve a escribir por sí solo, porque no puede saber si has cambiado el programa en la aplicación desde entonces. Para enviarlo de nuevo, activa el modo automático (aunque ya esté activo) o ejecuta la acción que define tu programa. Este aviso desaparece entonces."
+    },
+    "plan_incomplete": {
+      "title": "{name}: el plan de dosificación de la bomba {pump} puede estar incompleto",
+      "description": "La conexión se cortó mientras se cambiaba el plan de dosificación de la bomba {pump}. Puede que la bomba solo tenga una parte o nada. Home Assistant no lo vuelve a escribir por sí solo, para que nada se dosifique dos veces. Comprueba el plan en la aplicación o defínelo de nuevo con la acción \"Establecer programa de dosificación\" o \"Borrar programa de dosificación\". Este aviso desaparece entonces."
     }
   },
   "options": {

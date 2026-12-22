@@ -181,8 +181,8 @@ def _pump(index: int) -> tuple[ChihirosSensorDescription, ...]:
         ChihirosSensorDescription(
             key=f"dosing_pump_{index}_plan",
             translation_key="plan",
-            value=lambda d: (d.pumps[i].plan or {}).get("mode", "none"),
-            attributes=lambda d: d.pumps[i].plan,
+            value=lambda d: None if d.pumps[i].plan_open else (d.pumps[i].plan or {}).get("mode", "none"),
+            attributes=lambda d: {"incomplete": True} if d.pumps[i].plan_open else d.pumps[i].plan,
             device_class=SensorDeviceClass.ENUM,
             options=["none", "daily", "once", "timer", "spread"],
             always_available=True,
