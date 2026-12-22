@@ -34,6 +34,9 @@ MAX_CURVE_POINTS: Final = 16
 RESET_PAUSE: Final = 1.0  # nach „Ablauf löschen“ verschluckt die Lampe sonst die ersten Punkte
 SNAPSHOT_SLOTS: Final = 8  # so viele Punkte meldet die Lampe im Tagesablauf-Snapshot (nur Rot)
 CURVE_RETRIES: Final = 2  # fehlende Punkte so oft nachschreiben
+REWRITE_GAP: Final = timedelta(minutes=15)  # background rewrites of the schedule are at least this far apart
+UNCONFIRMED_GAP: Final = timedelta(hours=1)  # points missing in the lamp: next try after 1 h, 2 h, …
+UNCONFIRMED_TRIES: Final = 3  # … this often, then not again before the next night or command
 
 # Optionen der Dosierpumpe: Push bei niedrigem Füllstand
 CONF_NOTIFY = "notify_service"  # z. B. "notify.mobile_app_iphone" ("" = aus)

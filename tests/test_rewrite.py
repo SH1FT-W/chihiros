@@ -46,7 +46,7 @@ async def lose(dev: Any, command: Any, after: int = 1) -> None:
     with pytest.raises(HomeAssistantError):
         await command
     dev.send = real
-    assert dev._schedule_lost
+    assert dev._schedule_open
 
 
 @pytest.fixture
@@ -74,7 +74,7 @@ async def test_fade_ends_before_the_rewrite(hass: HomeAssistant, auto, devices: 
     for _ in range(150):
         await tick(hass, freezer, 18)
     assert levels(devices) == {0: 0, 1: 0, 2: 0}
-    assert auto._schedule_lost is False and auto._sync_retry is None
+    assert auto._schedule_open is False and auto._sync_retry is None
 
 
 async def test_failed_setting_then_feeding(hass: HomeAssistant, auto, devices: FakeDevices, freezer):
@@ -84,7 +84,7 @@ async def test_failed_setting_then_feeding(hass: HomeAssistant, auto, devices: F
     devices.clear()
     for _ in range(8):
         await tick(hass, freezer, 301)
-    assert len(curve(devices)) == 9 and auto._schedule_lost is False
+    assert len(curve(devices)) == 9 and auto._schedule_open is False
 
 
 @pytest.mark.parametrize("kind", ["weekday", "curve"])
@@ -102,7 +102,7 @@ async def test_auto_on_writes_a_lost_schedule_first(
     await call(hass, DOMAIN, "set_channels", MANUAL)
     devices.clear()
     await call(hass, "switch", "turn_on", {"entity_id": AUTO})
-    assert dev.auto is True and dev._schedule_lost is False
+    assert dev.auto is True and dev._schedule_open is False
     weekday = [f for f in devices.frames(LNAME) if f[0] == 0xA5 and f[5] == 25]
     assert len(weekday) == 1 if kind == "weekday" else len(curve(devices)) == 9
 
@@ -114,11 +114,11 @@ async def test_lost_weekday_schedule_waits_for_auto(hass: HomeAssistant, light, 
     await lose(dev, dev.async_set_weekday_schedule(dev.weekday_settings), after=0)
     await call(hass, DOMAIN, "set_channels", MANUAL)
     await tick(hass, freezer, 301)
-    assert dev._sync_retry is None and dev._schedule_lost is True
+    assert dev._sync_retry is None and dev._schedule_open is True
 
 
 async def test_off_on_its_way_when_the_rewrite_starts(hass: HomeAssistant, auto, devices: FakeDevices, freezer):
-    auto._schedule_lost = True
+    auto._schedule_open = True
     real, lock, go = auto.send, asyncio.Lock(), asyncio.Event()
 
     async def send(frames, wait=0.5, *, retry=True):
@@ -136,13 +136,13 @@ async def test_off_on_its_way_when_the_rewrite_starts(hass: HomeAssistant, auto,
     await hass.async_block_till_done(wait_background_tasks=True)
     assert auto.auto is False
     await tick(hass, freezer, 301)
-    assert auto.auto is False and auto._schedule_lost is False
+    assert auto.auto is False and auto._schedule_open is False
     assert levels(devices) == {0: 0, 1: 0, 2: 0}
 
 
 async def test_off_queued_behind_a_rewrite(hass: HomeAssistant, auto, devices: FakeDevices, freezer):
     await call(hass, DOMAIN, "set_channels", MANUAL)
-    auto._schedule_lost = True
+    auto._schedule_open = True
     real, lock, go = auto.send, asyncio.Lock(), asyncio.Event()
 
     async def send(frames, wait=0.5, *, retry=True):

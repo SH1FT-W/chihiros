@@ -224,7 +224,8 @@ async def test_command_drops_pending_retry(hass: HomeAssistant, light, devices: 
     await call(hass, DOMAIN, "set_channels", {"entity_id": LIGHT, "red": 5, "green": 5, "blue": 5})
     devices.clear()
     await tick(hass, freezer, 301)
-    assert [f for f in devices.frames(LNAME) if f[0] == 0x5A and f[5] in (5, 6, 7)] == []
+    # The schedule itself is brought up to date, without switching to it and without touching the channels.
+    assert levels(devices) == {} and [f for f in devices.frames(LNAME) if f[0] == 0x5A and f[5:7] == b"\x05\x03"] == []
     assert hass.states.get(AUTO).state == STATE_OFF
 
 
@@ -346,7 +347,7 @@ async def test_erased_schedule_is_written_again(hass: HomeAssistant, light, devi
     devices.clear()
     await tick(hass, freezer, 91)
     assert len(curve(devices)) == 18
-    assert light.runtime_data._schedule_lost is False and light.runtime_data._program_due is False
+    assert light.runtime_data._schedule_open is False and light.runtime_data._sun_due is False
 
 
 async def test_manual_color_after_erased_schedule(hass: HomeAssistant, light, devices: FakeDevices, freezer):
@@ -363,7 +364,7 @@ async def test_manual_color_after_erased_schedule(hass: HomeAssistant, light, de
     devices.clear()
     await tick(hass, freezer, 301)
     assert len(curve(devices)) == 18
-    assert dev.auto is False and levels(devices) == {0: 0, 1: 0, 2: 0}
+    assert dev.auto is False and dev.levels == (0, 0, 0) and levels(devices) == {}
 
 
 @pytest.mark.parametrize("running", ["rewrite", "feeding"])
