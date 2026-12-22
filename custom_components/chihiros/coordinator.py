@@ -11,9 +11,10 @@ from collections import deque
 from collections.abc import Awaitable, Callable, Coroutine
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
+import functools
 import itertools
 import logging
-from typing import Any
+from typing import Any, Concatenate
 
 from homeassistant.components import bluetooth
 from homeassistant.config_entries import ConfigEntry
@@ -322,6 +323,23 @@ def levels_at(curve: tuple[tuple[int, tuple[int, ...]], ...], minute: int) -> tu
     return points[-1][1]  # pragma: no cover – durch die Abfrage oben unerreichbar
 
 
+def _user_command[**P](
+    func: Callable[Concatenate[ChihirosLight, P], Coroutine[Any, Any, None]],
+) -> Callable[Concatenate[ChihirosLight, P], Coroutine[Any, Any, None]]:
+    """A command of the user or an automation: background work keeps out of its way (`_sync`, `async_set_curve`)."""
+
+    @functools.wraps(func)
+    async def wrapper(self: ChihirosLight, /, *args: P.args, **kwargs: P.kwargs) -> None:
+        self._orders += 1
+        self._pending += 1
+        try:
+            await func(self, *args, **kwargs)
+        finally:
+            self._pending -= 1
+
+    return wrapper
+
+
 class ChihirosLight(ChihirosDevice):
     """LED-Lampe: 1–4 Kanäle je 0–100 % (Modell aus dem Bluetooth-Namen), manuell oder Tagesablauf („Auto“)."""
 
@@ -352,6 +370,7 @@ class ChihirosLight(ChihirosDevice):
         self._schedule_lost = False  # erased in the lamp, but not completely written again
         self._maybe_auto = False  # an auto command is on its way or failed: the lamp may play its schedule
         self._orders = 0  # counts commands, so a rewrite in the background never overrides a newer one
+        self._pending = 0  # commands still on their way to the lamp
         self._stopping = False
         self._last_restore: datetime | None = None
         self.weekday_settings: list[dict[str, Any]] = []
@@ -497,14 +516,19 @@ class ChihirosLight(ChihirosDevice):
         Works on the state at that moment, so a command given meanwhile is never undone.
         """
         self._cancel_sync_retry()
-        due = self._program_due
+        due, orders = self._program_due, self._orders
+        if self._pending or (self._rewrite_open and (self._feed_restore or self._fade_goal)):
+            # A rewrite would end the feeding light or the transition, or get in the way of the newer command.
+            self._arm_sync_retry(CONTACT_RETRY)
+            return
         try:
             if due:
                 await self._apply_program()
             else:
                 if self._schedule_lost:
                     await self._rewrite_schedule()
-                await self._restore()
+                if self._orders == orders:
+                    await self._restore()
         except (ChihirosUnavailable, HomeAssistantError) as err:
             _LOGGER.debug("%s: lamp not up to date, trying again later: %s", self.name, err)
             self._arm_sync_retry(CONTACT_RETRY)
@@ -512,6 +536,13 @@ class ChihirosLight(ChihirosDevice):
         if due:
             self._program_due = False
             self.save()
+        if self._rewrite_open:
+            self._arm_sync_retry(CONTACT_RETRY)
+
+    @property
+    def _rewrite_open(self) -> bool:
+        """Something to write that is not in the lamp yet (a weekday schedule only once auto is switched on)."""
+        return self._program_due or (self._schedule_lost and bool(self.curve or (self.auto and self.weekday_settings)))
 
     async def _rewrite_schedule(self) -> None:
         """The stored schedule once more; the light itself stays as it is (auto or manual)."""
@@ -519,8 +550,6 @@ class ChihirosLight(ChihirosDevice):
             await self.async_set_curve(list(self.curve), activate=self.auto)
         elif self.weekday_settings and self.auto:
             await self.async_set_weekday_schedule(self.weekday_settings)
-        else:
-            self._schedule_lost = False
 
     def _arm_sync_retry(self, delay: float) -> None:
         self._cancel_sync_retry()
@@ -591,8 +620,8 @@ class ChihirosLight(ChihirosDevice):
             self._fade_resume()
             self._fade_resume = None
 
+    @_user_command
     async def async_set_levels(self, levels: tuple[int, ...], transition: float | None = None) -> None:
-        self._orders += 1
         self._cancel_fade()
         start = self.current_mix
         largest = max((abs(a - b) for a, b in zip(levels, start, strict=False)), default=0)
@@ -655,10 +684,16 @@ class ChihirosLight(ChihirosDevice):
             self.hass, self._run_fade(start, target, steps, left / steps, done=0), f"{DOMAIN} Übergang"
         )
 
+    @_user_command
     async def async_set_auto(self, on: bool) -> None:
         self._cancel_fade()
         self._end_feeding()
-        self._orders += 1
+        if on and self._schedule_lost and self.curve:
+            await self.async_set_curve(list(self.curve), activate=True)  # erased in the lamp: write it first
+            return
+        if on and self._schedule_lost and self.weekday_settings:
+            await self.async_set_weekday_schedule(self.weekday_settings)
+            return
         if on:
             self._maybe_auto = True
             await self.command([protocol.auto_mode(self.link.ids)])
@@ -811,11 +846,11 @@ class ChihirosLight(ChihirosDevice):
         top = max(base) or 100
         return tuple(round(v * 100 / top) for v in base)
 
+    @_user_command
     async def async_feed(self) -> None:
         """Licht für die eingestellte Dauer hell; danach zurück zum vorherigen Zustand (auch Auto)."""
         # During a transition: afterwards to where it was heading, not back to a step on the way.
         restore = self._feed_restore or (self.auto, self._fade_goal[0] if self._fade_goal else self.levels)
-        self._orders += 1
         self._cancel_fade()
         await self._command(self._write(self._feed_levels(), keep_feeding=True, remember=False))
         self._feed_restore = restore
@@ -913,6 +948,8 @@ class ChihirosLight(ChihirosDevice):
                 raise
             self._program_due = False
             self.save()
+            if self._rewrite_open:
+                self._arm_sync_retry(CONTACT_RETRY)
 
     async def _apply_program(self) -> None:
         """Aktuellen Ablauf mit Sonnenverlauf/Eingewöhnung neu in die Lampe schreiben."""
@@ -951,7 +988,7 @@ class ChihirosLight(ChihirosDevice):
             self._arm_feed_end(max(FIRST_CONTACT_DELAY, min(left, self.settings.feed_minutes * 60)))
         if self._fade_goal:
             self._arm_fade_resume(FIRST_CONTACT_DELAY)
-        if self._program_due or self._schedule_lost:
+        if self._rewrite_open:
             self._arm_sync_retry(FIRST_CONTACT_DELAY)
         self._unsubs.append(async_track_time_change(self.hass, self._nightly, hour=3, minute=0, second=0))
         self._unsubs.append(async_track_time_change(self.hass, self._program_tick, second=5))
