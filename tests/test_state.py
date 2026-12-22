@@ -235,3 +235,75 @@ async def test_unchanged_counters_are_not_saved(hass: HomeAssistant, doser, devi
     devices.total[0] += 5
     await tick(hass, freezer, 1801)
     assert saves
+
+
+async def test_fade_continues_after_restart(hass: HomeAssistant, light, devices: FakeDevices, freezer):
+    """A long evening fade and Home Assistant restarts halfway: the light still goes off, not dim all night."""
+    await call(hass, DOMAIN, "set_channels", {"entity_id": LIGHT, "red": 80, "green": 60, "blue": 40})
+    await call(hass, "light", "turn_off", {"entity_id": LIGHT, "transition": 3600})
+    for _ in range(40):
+        await tick(hass, freezer, 45)
+    halfway = levels(devices)[0]
+    assert 30 < halfway < 50
+    assert await hass.config_entries.async_reload(light.entry_id)
+    await hass.async_block_till_done()
+    devices.clear()
+    await tick(hass, freezer, 91)  # first contact, never during the start
+    await tick(hass, freezer, 60)
+    assert halfway - 5 < levels(devices)[0] < halfway
+    for _ in range(45):
+        await tick(hass, freezer, 45)
+    assert levels(devices) == {0: 0, 1: 0, 2: 0}
+    assert light.runtime_data._dump()["fade"] is None
+    await call(hass, "light", "turn_on", {"entity_id": LIGHT})
+    assert levels(devices) == {0: 80, 1: 60, 2: 40}
+
+
+async def test_fade_over_while_restarting(hass: HomeAssistant, light, devices: FakeDevices, freezer):
+    """Time ran out while Home Assistant was down; the first try to finish fails, the next one works."""
+    await call(hass, DOMAIN, "set_channels", {"entity_id": LIGHT, "red": 80, "green": 60, "blue": 40})
+    await call(hass, "light", "turn_off", {"entity_id": LIGHT, "transition": 600})
+    assert await hass.config_entries.async_unload(light.entry_id)
+    freezer.tick(3600)
+    assert await hass.config_entries.async_setup(light.entry_id)
+    await hass.async_block_till_done()
+    devices.offline = True
+    await tick(hass, freezer, 91)
+    devices.offline = False
+    await tick(hass, freezer, 301)
+    assert levels(devices) == {0: 0, 1: 0, 2: 0}
+
+
+async def test_command_after_restart_beats_fade(hass: HomeAssistant, light, devices: FakeDevices, freezer):
+    await call(hass, DOMAIN, "set_channels", {"entity_id": LIGHT, "red": 80, "green": 60, "blue": 40})
+    await call(hass, "light", "turn_off", {"entity_id": LIGHT, "transition": 600})
+    assert await hass.config_entries.async_reload(light.entry_id)
+    await hass.async_block_till_done()
+    await call(hass, DOMAIN, "set_channels", {"entity_id": LIGHT, "red": 5, "green": 5, "blue": 5})
+    await tick(hass, freezer, 1200)
+    assert levels(devices) == {0: 5, 1: 5, 2: 5}
+
+
+async def test_feeding_during_fade_goes_to_its_target(hass: HomeAssistant, light, devices: FakeDevices, freezer):
+    await call(hass, DOMAIN, "set_channels", {"entity_id": LIGHT, "red": 80, "green": 60, "blue": 40})
+    await call(hass, "light", "turn_off", {"entity_id": LIGHT, "transition": 600})
+    await call(hass, "button", "press", {"entity_id": FEED})
+    await tick(hass, freezer, 15 * 60 + 1)
+    assert levels(devices) == {0: 0, 1: 0, 2: 0}
+
+
+@pytest.mark.parametrize("bad", ["x", {}, {"levels": [1], "until": "2026-01-01T00:00:00+00:00"}, {"levels": [1, 2, 3]}])
+async def test_broken_fade_data_is_ignored(hass: HomeAssistant, light, devices: FakeDevices, bad: object):
+    light.runtime_data._load({"fade": bad})
+    assert light.runtime_data._fade_goal is None
+
+
+async def test_old_fade_is_dropped(hass: HomeAssistant, light, devices: FakeDevices, freezer):
+    """Home Assistant was off for days: the light must not change because of a transition from back then."""
+    await call(hass, DOMAIN, "set_channels", {"entity_id": LIGHT, "red": 80, "green": 60, "blue": 40})
+    await call(hass, "light", "turn_off", {"entity_id": LIGHT, "transition": 600})
+    assert await hass.config_entries.async_unload(light.entry_id)
+    freezer.tick(3 * 86400)
+    assert await hass.config_entries.async_setup(light.entry_id)
+    await hass.async_block_till_done()
+    assert light.runtime_data._fade_goal is None

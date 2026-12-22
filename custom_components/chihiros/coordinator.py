@@ -41,6 +41,7 @@ from .const import (
     DOMAIN,
     DOSER_POLL,
     FADE_MIN_GAP,
+    FADE_STALE,
     FIRST_CONTACT_DELAY,
     LIGHT_CONTACT,
     MAX_CURVE_POINTS,
@@ -346,6 +347,8 @@ class ChihirosLight(ChihirosDevice):
         self.schedule_points: tuple[tuple[int, int], ...] = ()
         self._snapshots = 0  # Zähler empfangener Tagesablauf-Snapshots (zum Prüfen nach dem Schreiben)
         self._fade: asyncio.Task[None] | None = None
+        self._fade_goal: tuple[tuple[int, ...], datetime] | None = None  # target and end of a running transition
+        self._fade_resume: CALLBACK_TYPE | None = None  # goes on with a transition a restart interrupted
         self._last_restore: datetime | None = None
         self.weekday_settings: list[dict[str, Any]] = []
         self.settings = LightSettings()
@@ -411,6 +414,18 @@ class ChihirosLight(ChihirosDevice):
             self.fan_speed = int(data.get("fan_speed", 0))
             self.fan_last_speed = int(data.get("fan_last_speed", 100))
         self._load_feeding(data.get("feeding"))
+        self._fade_goal = self._stored_fade(data.get("fade"))
+        if self._fade_goal and dt_util.utcnow() - self._fade_goal[1] > FADE_STALE:
+            self._fade_goal = None  # the lamp cannot be read: by now it may have been set in the app
+
+    def _stored_fade(self, data: Any) -> tuple[tuple[int, ...], datetime] | None:
+        """Target and end of a transition that was running when Home Assistant stopped."""
+        if not isinstance(data, dict):
+            return None
+        levels, until = data.get("levels"), dt_util.parse_datetime(str(data.get("until") or ""))
+        if not isinstance(levels, list) or len(levels) != self.channels or until is None or until.tzinfo is None:
+            return None
+        return tuple(int(v) for v in levels), until
 
     def _load_feeding(self, data: Any) -> None:
         """A feeding light that was on when Home Assistant stopped; `async_start` arms its end."""
@@ -437,6 +452,9 @@ class ChihirosLight(ChihirosDevice):
                 "until": self.feeding_until.isoformat() if self.feeding_until else None,
             }
             if self._feed_restore
+            else None,
+            "fade": {"levels": list(self._fade_goal[0]), "until": self._fade_goal[1].isoformat()}
+            if self._fade_goal
             else None,
         } | (
             {"fan_auto": self.fan_auto, "fan_speed": self.fan_speed, "fan_last_speed": self.fan_last_speed}
@@ -540,6 +558,10 @@ class ChihirosLight(ChihirosDevice):
         if self._fade and not self._fade.done():
             self._fade.cancel()
         self._fade = None
+        self._fade_goal = None
+        if self._fade_resume:
+            self._fade_resume()
+            self._fade_resume = None
 
     async def async_set_levels(self, levels: tuple[int, ...], transition: float | None = None) -> None:
         self._cancel_fade()
@@ -555,13 +577,17 @@ class ChihirosLight(ChihirosDevice):
         if any(levels):
             self.last_on = tuple(max(0, min(100, round(v))) for v in levels[: self.channels])
         if steps > 1:
+            self._fade_goal = (levels, dt_util.utcnow() + timedelta(seconds=transition - transition / steps))
+            self.save()
             self._fade = self.entry.async_create_background_task(
                 self.hass, self._run_fade(start, levels, steps, transition / steps), f"{DOMAIN} Übergang"
             )
 
-    async def _run_fade(self, start: tuple[int, ...], target: tuple[int, ...], steps: int, gap: float) -> None:
-        last = _mix(start, target, 1 / steps)
-        for i in range(2, steps + 1):
+    async def _run_fade(
+        self, start: tuple[int, ...], target: tuple[int, ...], steps: int, gap: float, done: int = 1
+    ) -> None:
+        last = _mix(start, target, done / steps)
+        for i in range(done + 1, steps + 1):
             await _sleep(self.hass, gap)
             step = _mix(start, target, i / steps)
             if step == last:
@@ -572,7 +598,32 @@ class ChihirosLight(ChihirosDevice):
             except ChihirosUnavailable as err:
                 _LOGGER.debug("%s: Übergangsschritt %s/%s gescheitert: %s", self.name, i, steps, err)
         if last != target:
-            await self._safe(self._write(target, remember=False))
+            try:
+                await self._write(target, remember=False)
+            except ChihirosUnavailable as err:
+                _LOGGER.debug("%s: end of the transition failed, trying again later: %s", self.name, err)
+                self._arm_fade_resume(CONTACT_RETRY)
+                return
+        self._fade_goal = None
+        self.save()
+
+    def _arm_fade_resume(self, delay: float) -> None:
+        self._fade_resume = async_call_later(self.hass, delay, self._resume_fade)
+
+    @callback
+    def _resume_fade(self, _now: datetime) -> None:
+        """Go on with the transition for the time left (none left: straight to the target)."""
+        self._fade_resume = None
+        if self._fade_goal is None:
+            return
+        target, until = self._fade_goal
+        start = self.levels
+        left = max(0.0, (until - dt_util.utcnow()).total_seconds())
+        largest = max((abs(a - b) for a, b in zip(target, start, strict=False)), default=0)
+        steps = max(1, min(int(left / FADE_MIN_GAP), largest))
+        self._fade = self.entry.async_create_background_task(
+            self.hass, self._run_fade(start, target, steps, left / steps, done=0), f"{DOMAIN} Übergang"
+        )
 
     async def async_set_auto(self, on: bool) -> None:
         self._cancel_fade()
@@ -711,7 +762,8 @@ class ChihirosLight(ChihirosDevice):
 
     async def async_feed(self) -> None:
         """Licht für die eingestellte Dauer hell; danach zurück zum vorherigen Zustand (auch Auto)."""
-        restore = self._feed_restore or (self.auto, self.levels)
+        # During a transition: afterwards to where it was heading, not back to a step on the way.
+        restore = self._feed_restore or (self.auto, self._fade_goal[0] if self._fade_goal else self.levels)
         self._cancel_fade()
         await self._command(self._write(self._feed_levels(), keep_feeding=True, remember=False))
         self._feed_restore = restore
@@ -834,6 +886,8 @@ class ChihirosLight(ChihirosDevice):
             left = (self.feeding_until - dt_util.utcnow()).total_seconds() if self.feeding_until else 0
             # Never Bluetooth during the start, never longer than a fresh feeding light (broken end time).
             self._arm_feed_end(max(FIRST_CONTACT_DELAY, min(left, self.settings.feed_minutes * 60)))
+        if self._fade_goal:
+            self._arm_fade_resume(FIRST_CONTACT_DELAY)
         self._unsubs.append(async_track_time_change(self.hass, self._nightly, hour=3, minute=0, second=0))
         self._unsubs.append(async_track_time_change(self.hass, self._program_tick, second=5))
         self._unsubs.append(async_track_time_interval(self.hass, self._regular_contact, LIGHT_CONTACT))
@@ -879,7 +933,9 @@ class ChihirosLight(ChihirosDevice):
             ) from err
 
     async def async_stop(self) -> None:
+        goal = self._fade_goal
         self._cancel_fade()
+        self._fade_goal = goal  # stored, the transition goes on after the restart
         self._cancel_sync_retry()
         if self._feed_cancel:
             self._feed_cancel()

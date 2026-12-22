@@ -82,7 +82,7 @@ Entity IDs start with the device name, for new devices the Bluetooth name (for e
 
 | Lamp | Shows |
 |:--|:--|
-| Light | Brightness, RGB or RGBW as the lamp has them, with `transition`. Brightness keeps the mix, switching on brings back the last mix. Attribute `channels` in %. |
+| Light | Brightness, RGB or RGBW as the lamp has them, with `transition`. Brightness keeps the mix, switching on brings back the last mix. A transition goes on after a restart of Home Assistant. Attribute `channels` in %. |
 | Red, Green, Blue, White, Warm white | One slider per channel of the model, 0 to 100 %, like in the app |
 | Auto mode | The lamp plays its stored daily schedule by itself, even without Home Assistant |
 | Scene | Red plants, green, Buce, fish, shrimp, all, or back to the schedule (RGB lamps) |

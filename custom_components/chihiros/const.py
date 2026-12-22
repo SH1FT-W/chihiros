@@ -22,6 +22,7 @@ OP_TIMEOUT: Final = 40.0  # ein Vorgang (verbinden + schreiben + warten) darf ni
 IDLE_DISCONNECT: Final = 15.0  # danach Proxy-Platz wieder freigeben
 BATCH_GAP: Final = 0.03  # Abstand zwischen Rahmen (wie die App)
 FADE_MIN_GAP: Final = 2.0  # Übergänge: höchstens alle 2 s ein Schritt (3 Rahmen)
+FADE_STALE: Final = timedelta(hours=1)  # interrupted transition that should have ended longer ago is dropped
 
 DOSER_POLL: Final = timedelta(minutes=30)
 FIRST_CONTACT_DELAY: Final = 90.0  # erster Kontakt nach dem Start – nie während HA hochfährt
