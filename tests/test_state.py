@@ -2,18 +2,23 @@
 
 from __future__ import annotations
 
+import asyncio
+
 from homeassistant.const import STATE_OFF, STATE_ON
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 import pytest
 
+from custom_components.chihiros.ble import ChihirosUnavailable
 from custom_components.chihiros.const import DOMAIN
 
 from .conftest import LIGHT_ADDR, FakeBluetooth, FakeDevices
 from .test_extras import LIGHT, LNAME, L, call, curve, levels, tick
+from .test_models import ADDR, curve_frames, setup
 
 FEED = f"button.{L}_futterungslicht"
 AUTO = f"switch.{L}_auto_modus"
+SUN = f"switch.{L}_sonnenverlauf"
 DAY = [
     {"time": "09:00", "red": 0, "green": 0, "blue": 0},
     {"time": "10:00", "red": 60, "green": 40, "blue": 20},
@@ -307,3 +312,109 @@ async def test_old_fade_is_dropped(hass: HomeAssistant, light, devices: FakeDevi
     assert await hass.config_entries.async_setup(light.entry_id)
     await hass.async_block_till_done()
     assert light.runtime_data._fade_goal is None
+
+
+def breaks_after(dev, count: int) -> None:
+    """The connection drops after this many successful transfers."""
+    real, sent = dev.send, 0
+
+    async def send(frames, wait=0.5, *, retry=True):
+        nonlocal sent
+        sent += 1
+        if sent > count:
+            raise ChihirosUnavailable("gone")
+        await real(frames, wait, retry=retry)
+
+    dev.send = send
+
+
+@pytest.mark.parametrize("how", ["setting", "nightly"])
+async def test_erased_schedule_is_written_again(hass: HomeAssistant, light, devices: FakeDevices, freezer, how: str):
+    """Dropped between erasing the schedule and writing the points: made up for, also after a restart."""
+    await call(hass, DOMAIN, "set_channels", {"entity_id": LIGHT, "red": 70, "green": 60, "blue": 50})
+    await call(hass, "switch", "turn_on", {"entity_id": SUN})
+    dev = light.runtime_data
+    breaks_after(dev, 1)
+    if how == "setting":
+        with pytest.raises(HomeAssistantError):
+            await dev.async_set_setting("sun_ramp", 30)
+    else:
+        dev._nightly(None)
+        await hass.async_block_till_done()
+    assert await hass.config_entries.async_reload(light.entry_id)
+    await hass.async_block_till_done()
+    devices.clear()
+    await tick(hass, freezer, 91)
+    assert len(curve(devices)) == 18
+    assert light.runtime_data._schedule_lost is False and light.runtime_data._program_due is False
+
+
+async def test_manual_color_after_erased_schedule(hass: HomeAssistant, light, devices: FakeDevices, freezer):
+    """A manual command meanwhile: the schedule is written again, but the lamp stays manual."""
+    await call(hass, DOMAIN, "set_channels", {"entity_id": LIGHT, "red": 70, "green": 60, "blue": 50})
+    await call(hass, "switch", "turn_on", {"entity_id": SUN})
+    dev = light.runtime_data
+    real = dev.send
+    breaks_after(dev, 1)
+    dev._nightly(None)
+    await hass.async_block_till_done()
+    dev.send = real
+    await call(hass, "light", "turn_off", {"entity_id": LIGHT})
+    devices.clear()
+    await tick(hass, freezer, 301)
+    assert len(curve(devices)) == 18
+    assert dev.auto is False and levels(devices) == {0: 0, 1: 0, 2: 0}
+
+
+@pytest.mark.parametrize("running", ["rewrite", "feeding"])
+async def test_off_while_the_lamp_goes_to_auto(hass: HomeAssistant, light, devices: FakeDevices, freezer, running: str):
+    """Off sent while a background task switches to the schedule: off wins and leaves auto mode in the lamp."""
+    await call(hass, DOMAIN, "set_channels", {"entity_id": LIGHT, "red": 70, "green": 60, "blue": 50})
+    await call(hass, "switch", "turn_on", {"entity_id": SUN})
+    dev = light.runtime_data
+    if running == "feeding":
+        await call(hass, "button", "press", {"entity_id": FEED})
+    real, lock, go = dev.send, asyncio.Lock(), asyncio.Event()
+
+    async def one_at_a_time(frames, wait=0.5, *, retry=True):
+        async with lock:
+            await go.wait()
+            await real(frames, wait, retry=retry)
+
+    dev.send = one_at_a_time
+    devices.clear()
+    if running == "feeding":
+        dev._feed_cancel()
+        dev._feed_done(None)
+    else:
+        dev._nightly(None)
+    for _ in range(50):
+        await asyncio.sleep(0)
+    off = hass.async_create_task(dev.async_set_levels((0, 0, 0)))
+    for _ in range(50):
+        await asyncio.sleep(0)
+    go.set()
+    await off
+    await hass.async_block_till_done()
+    assert dev.auto is False and dev.levels == (0, 0, 0)
+    modes = [f[6] for f in devices.frames(LNAME) if f[0] == 0x5A and f[5] == 5 and f[6] in (3, 11)]
+    assert modes[-1] == 11  # manual, not auto
+
+
+async def test_lite_schedule_runs_after_power_cut_during_feeding(
+    hass: HomeAssistant, devices: FakeDevices, bt, freezer
+):
+    """Lite controllers start their schedule after a power cut only when it is written again."""
+    name = "DYNA2N0011"
+    entry = await setup(hass, name)
+    points = [{"time": "09:00", "white": 0}, {"time": "10:00", "white": 70}, {"time": "19:00", "white": 0}]
+    await call(hass, DOMAIN, "set_auto_curve", {"entity_id": "light.dyna2n0011", "points": points})
+    await entry.runtime_data.async_feed()
+    bt.vanish(ADDR)
+    freezer.tick(130)
+    bt.advertise(ADDR)
+    await hass.async_block_till_done()
+    devices.clear()
+    await tick(hass, freezer, 901)
+    assert entry.runtime_data.auto is True and len(curve_frames(devices, name)) == 3
+    await hass.config_entries.async_unload(entry.entry_id)

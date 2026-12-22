@@ -10,6 +10,9 @@
 - **A failed restore is tried again:** if the lamp could not be reached right after a power cut (for example no free proxy slot), or for the nightly rewrite of sun cycle and acclimatization, it kept its own state until the next command or the next night. Home Assistant now tries again every 5 minutes until it worked. A command given meanwhile wins.
 - The dosing pump writes its counters to disk only when they changed, not every 30 minutes.
 - **Transitions survive a restart:** if Home Assistant restarted during a long transition, for example a 60 minute sunset, the light stayed at the half dimmed step. The transition now goes on for the time left, or goes straight to its target if the time is over. A transition that should have ended more than an hour ago is dropped. The feeding light during a transition now returns to its target too.
+- **Erased schedule is written again:** if the connection dropped after the old daily schedule was erased and before the new one was complete, the lamp had no schedule until the next change. Home Assistant now remembers that, also over a restart, and writes it again every 5 minutes until it worked.
+- **Off wins over a rewrite:** switching the light off while Home Assistant was writing the schedule in the background could end with the lamp back in auto mode. The newer command now always wins.
+- Controllers that need their schedule written again after a power cut now also get it when the power cut happened during the feeding light.
 
 ## 26.12.4 – 20.12.2026
 
