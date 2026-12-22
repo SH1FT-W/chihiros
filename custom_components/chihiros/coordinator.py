@@ -352,6 +352,8 @@ class ChihirosLight(ChihirosDevice):
         self.feeding_until: datetime | None = None
         self._feed_restore: tuple[bool, tuple[int, ...]] | None = None
         self._feed_cancel: CALLBACK_TYPE | None = None
+        self._program_due = False  # the nightly rewrite has not reached the lamp yet
+        self._sync_retry: CALLBACK_TYPE | None = None
 
     # --- Eingewöhnung ------------------------------------------------------------------------------
 
@@ -461,21 +463,53 @@ class ChihirosLight(ChihirosDevice):
         if self._feed_restore and self.feeding_until is None:
             self._background(self._finish_feeding(), "Fütterung beenden")  # over, but the lamp was away
             return
+        self._background(self._sync(), "wiederherstellen")
+
+    async def _sync(self) -> None:
+        """Bring the lamp in line with what Home Assistant knows; if unreachable, again in a few minutes.
+
+        Works on the state at that moment, so a command given meanwhile is never undone.
+        """
+        self._cancel_sync_retry()
+        due = self._program_due
+        try:
+            await (self._apply_program() if due else self._restore())
+        except (ChihirosUnavailable, HomeAssistantError) as err:
+            _LOGGER.debug("%s: lamp not up to date, trying again later: %s", self.name, err)
+            self._cancel_sync_retry()
+            self._sync_retry = async_call_later(self.hass, CONTACT_RETRY, self._sync_again)
+            return
+        if due:
+            self._program_due = False
+
+    @callback
+    def _sync_again(self, _now: datetime) -> None:
+        self._sync_retry = None
+        self._background(self._sync(), "wiederherstellen")
+
+    def _cancel_sync_retry(self) -> None:
+        if self._sync_retry:
+            self._sync_retry()
+            self._sync_retry = None
+
+    def _in_sync(self) -> None:
+        """The lamp just took a complete state: nothing left to make up for."""
+        self._program_due = False
+        self._cancel_sync_retry()
+
+    async def _restore(self) -> None:
         # Die Verbindung selbst stellt die Uhr (Prelude). Im manuellen Betrieb die Farbe neu senden –
         # nach einem Stromausfall startet die Lampe sonst mit ihren eigenen Werten.
         if self.auto and self.lite and self.curve:
             # Lite-Controller starten ihr Auto-Programm nach Stromausfall erst mit neu geschriebenem Ablauf.
-            work = self.async_set_curve(list(self.curve), activate=True)
+            await self.async_set_curve(list(self.curve), activate=True)
         elif self.auto and self.lite and self.weekday_settings:
             # Same for a schedule written with set_weekday_schedule.
-            work = self.async_set_weekday_schedule(self.weekday_settings)
+            await self.async_set_weekday_schedule(self.weekday_settings)
         elif self.auto:
-            work = self.async_refresh()
+            await self.async_refresh()
         elif self.known:
-            work = self._write(self.levels, keep_feeding=self._feed_restore is not None, remember=False)
-        else:
-            return
-        self._background(self._safe(work), "wiederherstellen")
+            await self._write(self.levels, keep_feeding=self._feed_restore is not None, remember=False)
 
     async def _write(self, levels: tuple[int, ...], *, keep_feeding: bool = False, remember: bool = True) -> None:
         """Set the channels. `remember=False`: a step on the way or a temporary state, not the mix for turn_on."""
@@ -490,6 +524,8 @@ class ChihirosLight(ChihirosDevice):
         await self.send(frames, wait=0.2)
         if self.auto:
             self.note("taken over manually (auto off)", logging.DEBUG)  # happens on every colour change out of auto
+        if not keep_feeding:
+            self._in_sync()
         self.auto = False
         self.levels = levels
         self.known = True
@@ -553,6 +589,7 @@ class ChihirosLight(ChihirosDevice):
                     for ch, lv in zip(self.model.wire, self._device_levels(self.levels), strict=False)
                 ]
             )
+            self._in_sync()
             self.auto = False
             self.note("auto off: Home Assistant controls the colour")
         self.save()
@@ -585,6 +622,7 @@ class ChihirosLight(ChihirosDevice):
             times = ", ".join(f"{t // 60:02d}:{t % 60:02d}" for t, _ in missing)
             self.note(f"daily schedule incomplete in the lamp, missing: {times}")
             _LOGGER.warning("%s: Tagesablauf unvollständig, fehlende Punkte: %s", self.name, times)
+        self._in_sync()
         self.curve = tuple(points)
         self.weekday_settings = []
         if activate:
@@ -653,6 +691,7 @@ class ChihirosLight(ChihirosDevice):
         self._cancel_fade()
         self._end_feeding()
         await self.command(frames, wait=1.0)
+        self._in_sync()
         self.weekday_settings = [
             {**item, "weekdays": list(item.get("weekdays") or protocol.WEEKDAY_BITS)} for item in settings
         ]
@@ -786,7 +825,8 @@ class ChihirosLight(ChihirosDevice):
             self.note("acclimatization finished, full brightness")
             self.save()
         if st.sun_on or st.acclim_on or finished:
-            self._background(self._safe(self._apply_program()), "nachts")
+            self._program_due = True
+            self._background(self._sync(), "nachts")
 
     async def async_start(self) -> None:
         await super().async_start()
@@ -840,6 +880,7 @@ class ChihirosLight(ChihirosDevice):
 
     async def async_stop(self) -> None:
         self._cancel_fade()
+        self._cancel_sync_retry()
         if self._feed_cancel:
             self._feed_cancel()
         await super().async_stop()

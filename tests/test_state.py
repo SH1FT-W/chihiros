@@ -175,3 +175,49 @@ async def test_set_channels_needs_a_channel(hass: HomeAssistant, light, devices:
     with pytest.raises(ServiceValidationError, match=r"mindestens einen Kanal|at least one channel"):
         await call(hass, DOMAIN, "set_channels", {"entity_id": LIGHT, "transition": 5})
     assert devices.sent == [] and hass.states.get(AUTO).state == STATE_ON
+
+
+async def test_restore_retried_after_power_cut(
+    hass: HomeAssistant, light, devices: FakeDevices, bt: FakeBluetooth, freezer
+):
+    """Back after a power cut, but the first try to restore fails (e.g. no free proxy slot): tried again."""
+    await call(hass, DOMAIN, "set_channels", {"entity_id": LIGHT, "red": 40, "green": 30, "blue": 20})
+    devices.offline = True
+    bt.vanish(LIGHT_ADDR)
+    bt.advertise(LIGHT_ADDR)
+    await hass.async_block_till_done()
+    devices.clear()
+    devices.offline = False
+    await tick(hass, freezer, 301)
+    assert levels(devices) == {0: 40, 1: 30, 2: 20}
+    devices.clear()
+    await tick(hass, freezer, 301)
+    assert levels(devices) == {}  # once is enough
+
+
+async def test_nightly_schedule_retried(hass: HomeAssistant, light, devices: FakeDevices, freezer):
+    """The nightly sun cycle rewrite failed: tried again, or the lamp could stay without a schedule for a day."""
+    await call(hass, DOMAIN, "set_channels", {"entity_id": LIGHT, "red": 70, "green": 60, "blue": 50})
+    await call(hass, "switch", "turn_on", {"entity_id": f"switch.{L}_sonnenverlauf"})
+    devices.offline = True
+    await tick(hass, freezer, 86400)
+    devices.offline = False
+    devices.clear()
+    await tick(hass, freezer, 301)
+    assert len(curve(devices)) == 18
+
+
+async def test_command_drops_pending_retry(hass: HomeAssistant, light, devices: FakeDevices, freezer):
+    """Taken over by hand before the retry: the light stays as set, no jump back to the schedule."""
+    await call(hass, DOMAIN, "set_channels", {"entity_id": LIGHT, "red": 70, "green": 60, "blue": 50})
+    await call(hass, "switch", "turn_on", {"entity_id": f"switch.{L}_sonnenverlauf"})
+    devices.offline = True
+    await tick(hass, freezer, 86400)
+    with pytest.raises(HomeAssistantError):
+        await call(hass, "switch", "turn_off", {"entity_id": AUTO})
+    devices.offline = False
+    await call(hass, DOMAIN, "set_channels", {"entity_id": LIGHT, "red": 5, "green": 5, "blue": 5})
+    devices.clear()
+    await tick(hass, freezer, 301)
+    assert [f for f in devices.frames(LNAME) if f[0] == 0x5A and f[5] in (5, 6, 7)] == []
+    assert hass.states.get(AUTO).state == STATE_OFF
