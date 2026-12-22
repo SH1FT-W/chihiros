@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **Feeding light always ends:** if Home Assistant restarted, the integration was reloaded or the lamp was out of reach at the end of the feeding light, the lamp stayed at full brightness and out of its daily schedule for good. The way back is now stored and retried until the lamp is reachable. A short loss of the Bluetooth signal during feeding no longer cancels the end either.
+- **Switching on brings back the right mix:** after `light.turn_off` with a transition, the next `light.turn_on` without values brought back the last barely lit step of the fade. After the feeding light it brought back the feeding brightness. Both now bring back the mix from before.
+
 ## 26.12.4 – 20.12.2026
 
 - **Repair notice without "about ? days":** right after a refill (or after setting the container level) there is no consumption yet to estimate from. The "container almost empty" repair notice then read "about ? days". It now leaves the days out until there is an estimate.

@@ -1,0 +1,125 @@
+"""What the lamp goes back to: after fading out, after the feeding light, after a restart, out of auto mode."""
+
+from __future__ import annotations
+
+from homeassistant.const import STATE_OFF, STATE_ON
+from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
+import pytest
+
+from custom_components.chihiros.const import DOMAIN
+
+from .conftest import LIGHT_ADDR, FakeBluetooth, FakeDevices
+from .test_extras import LIGHT, LNAME, L, call, curve, levels, tick
+
+FEED = f"button.{L}_futterungslicht"
+AUTO = f"switch.{L}_auto_modus"
+DAY = [
+    {"time": "09:00", "red": 0, "green": 0, "blue": 0},
+    {"time": "10:00", "red": 60, "green": 40, "blue": 20},
+    {"time": "19:00"},
+]
+
+
+async def test_fade_out_keeps_last_mix(hass: HomeAssistant, light, devices: FakeDevices, freezer):
+    """Off with a transition, then on: the mix from before, not the last barely lit step."""
+    await call(hass, DOMAIN, "set_channels", {"entity_id": LIGHT, "red": 80, "green": 60, "blue": 40})
+    await call(hass, "light", "turn_off", {"entity_id": LIGHT, "transition": 20})
+    for _ in range(12):
+        await tick(hass, freezer, 2)
+    assert levels(devices) == {0: 0, 1: 0, 2: 0}
+    await call(hass, "light", "turn_on", {"entity_id": LIGHT})
+    assert levels(devices) == {0: 80, 1: 60, 2: 40}
+
+
+async def test_fade_in_remembers_target(hass: HomeAssistant, light, devices: FakeDevices, freezer):
+    await call(hass, DOMAIN, "set_channels", {"entity_id": LIGHT, "red": 0, "green": 0, "blue": 0})
+    await call(hass, DOMAIN, "set_channels", {"entity_id": LIGHT, "red": 80, "green": 60, "blue": 40, "transition": 20})
+    await call(hass, "light", "turn_off", {"entity_id": LIGHT})  # turned off halfway
+    await call(hass, "light", "turn_on", {"entity_id": LIGHT})
+    assert levels(devices) == {0: 80, 1: 60, 2: 40}
+
+
+async def test_feeding_is_not_the_last_mix(hass: HomeAssistant, light, devices: FakeDevices, freezer):
+    """Fed while the light was off: the next turn_on brings the old mix, not the feeding brightness."""
+    await call(hass, DOMAIN, "set_channels", {"entity_id": LIGHT, "red": 20, "green": 10, "blue": 5})
+    await call(hass, "light", "turn_off", {"entity_id": LIGHT})
+    await call(hass, "button", "press", {"entity_id": FEED})
+    await tick(hass, freezer, 15 * 60 + 1)
+    assert hass.states.get(LIGHT).state == STATE_OFF
+    await call(hass, "light", "turn_on", {"entity_id": LIGHT})
+    assert levels(devices) == {0: 20, 1: 10, 2: 5}
+
+
+async def test_feeding_out_of_auto_keeps_manual_mix(hass: HomeAssistant, light, devices: FakeDevices, freezer):
+    await call(hass, DOMAIN, "set_channels", {"entity_id": LIGHT, "red": 20, "green": 10, "blue": 5})
+    await call(hass, "switch", "turn_on", {"entity_id": AUTO})
+    await call(hass, "button", "press", {"entity_id": FEED})
+    await tick(hass, freezer, 15 * 60 + 1)
+    assert hass.states.get(AUTO).state == STATE_ON
+    await call(hass, "switch", "turn_off", {"entity_id": AUTO})
+    assert levels(devices) == {0: 20, 1: 10, 2: 5}
+
+
+@pytest.mark.parametrize("auto", [False, True])
+async def test_feeding_ends_after_restart(hass: HomeAssistant, light, devices: FakeDevices, freezer, auto: bool):
+    """Home Assistant restarts during the feeding light: it still ends, the lamp does not stay at 100 %."""
+    await call(hass, DOMAIN, "set_channels", {"entity_id": LIGHT, "red": 20, "green": 10, "blue": 5})
+    if auto:
+        await call(hass, "switch", "turn_on", {"entity_id": AUTO})
+    await call(hass, "button", "press", {"entity_id": FEED})
+    until = hass.states.get(f"sensor.{L}_futterungslicht_bis").state
+    assert await hass.config_entries.async_reload(light.entry_id)
+    await hass.async_block_till_done()
+    assert hass.states.get(f"sensor.{L}_futterungslicht_bis").state == until
+    devices.clear()
+    await tick(hass, freezer, 15 * 60 + 1)
+    assert hass.states.get(AUTO).state == (STATE_ON if auto else STATE_OFF)
+    if not auto:
+        assert levels(devices) == {0: 20, 1: 10, 2: 5}
+    assert hass.states.get(f"sensor.{L}_futterungslicht_bis").state == "unknown"
+
+
+async def test_feeding_over_while_restarting(hass: HomeAssistant, light, devices: FakeDevices, freezer):
+    """The feeding time ran out while Home Assistant was down: ended with the first contact, not during the start."""
+    await call(hass, DOMAIN, "set_channels", {"entity_id": LIGHT, "red": 20, "green": 10, "blue": 5})
+    await call(hass, "button", "press", {"entity_id": FEED})
+    assert await hass.config_entries.async_unload(light.entry_id)
+    freezer.tick(3600)
+    devices.clear()
+    assert await hass.config_entries.async_setup(light.entry_id)
+    await hass.async_block_till_done()
+    assert devices.sent == []
+    await tick(hass, freezer, 91)
+    assert levels(devices) == {0: 20, 1: 10, 2: 5}
+
+
+async def test_feeding_end_retried_when_unreachable(hass: HomeAssistant, light, devices: FakeDevices, freezer):
+    await call(hass, DOMAIN, "set_channels", {"entity_id": LIGHT, "red": 20, "green": 10, "blue": 5})
+    await call(hass, "button", "press", {"entity_id": FEED})
+    devices.offline = True
+    await tick(hass, freezer, 15 * 60 + 1)
+    devices.offline = False
+    await tick(hass, freezer, 301)
+    assert levels(devices) == {0: 20, 1: 10, 2: 5}
+
+
+async def test_feeding_survives_short_absence(
+    hass: HomeAssistant, light, devices: FakeDevices, bt: FakeBluetooth, freezer
+):
+    """Out of range for a moment while feeding: bright again, and it still ends."""
+    await call(hass, DOMAIN, "set_channels", {"entity_id": LIGHT, "red": 20, "green": 10, "blue": 5})
+    await call(hass, "button", "press", {"entity_id": FEED})
+    bt.vanish(LIGHT_ADDR)
+    bt.advertise(LIGHT_ADDR)
+    await hass.async_block_till_done()
+    assert levels(devices)[0] == 100
+    await tick(hass, freezer, 15 * 60 + 1)
+    assert levels(devices) == {0: 20, 1: 10, 2: 5}
+
+
+@pytest.mark.parametrize("bad", [None, "x", {"auto": 1}, {"auto": True, "levels": [1]}, {"auto": True, "levels": None}])
+async def test_broken_feeding_data_is_ignored(hass: HomeAssistant, light, devices: FakeDevices, bad: object):
+    dev = light.runtime_data
+    dev._load({"feeding": bad})
+    assert dev._feed_restore is None and dev.feeding_until is None

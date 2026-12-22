@@ -398,6 +398,18 @@ class ChihirosLight(ChihirosDevice):
             self.fan_auto = bool(data.get("fan_auto", False))
             self.fan_speed = int(data.get("fan_speed", 0))
             self.fan_last_speed = int(data.get("fan_last_speed", 100))
+        self._load_feeding(data.get("feeding"))
+
+    def _load_feeding(self, data: Any) -> None:
+        """A feeding light that was on when Home Assistant stopped; `async_start` arms its end."""
+        if not isinstance(data, dict):
+            return
+        levels = data.get("levels")
+        if not isinstance(levels, list) or len(levels) != self.channels:
+            return
+        self._feed_restore = (bool(data.get("auto")), tuple(int(v) for v in levels))
+        until = dt_util.parse_datetime(str(data.get("until") or ""))
+        self.feeding_until = until if until and until.tzinfo else None
 
     def _dump(self) -> dict[str, Any]:
         return {
@@ -407,6 +419,13 @@ class ChihirosLight(ChihirosDevice):
             "curve": [[t, list(lv)] for t, lv in self.curve],
             "settings": self.settings.as_dict(),
             "weekday_settings": self.weekday_settings,
+            "feeding": {
+                "auto": self._feed_restore[0],
+                "levels": list(self._feed_restore[1]),
+                "until": self.feeding_until.isoformat() if self.feeding_until else None,
+            }
+            if self._feed_restore
+            else None,
         } | (
             {"fan_auto": self.fan_auto, "fan_speed": self.fan_speed, "fan_last_speed": self.fan_last_speed}
             if self.model.fan
@@ -429,6 +448,9 @@ class ChihirosLight(ChihirosDevice):
         if self._last_restore and now - self._last_restore < RESTORE_BACKOFF:
             return
         self._last_restore = now
+        if self._feed_restore and self.feeding_until is None:
+            self._background(self._finish_feeding(), "Fütterung beenden")  # over, but the lamp was away
+            return
         # Die Verbindung selbst stellt die Uhr (Prelude). Im manuellen Betrieb die Farbe neu senden –
         # nach einem Stromausfall startet die Lampe sonst mit ihren eigenen Werten.
         if self.auto and self.lite and self.curve:
@@ -440,12 +462,13 @@ class ChihirosLight(ChihirosDevice):
         elif self.auto:
             work = self.async_refresh()
         elif self.known:
-            work = self._write(self.levels)
+            work = self._write(self.levels, keep_feeding=self._feed_restore is not None, remember=False)
         else:
             return
         self._background(self._safe(work), "wiederherstellen")
 
-    async def _write(self, levels: tuple[int, ...], *, keep_feeding: bool = False) -> None:
+    async def _write(self, levels: tuple[int, ...], *, keep_feeding: bool = False, remember: bool = True) -> None:
+        """Set the channels. `remember=False`: a step on the way or a temporary state, not the mix for turn_on."""
         levels = tuple(max(0, min(100, round(v))) for v in levels[: self.channels])
         if not keep_feeding:
             self._end_feeding()
@@ -460,7 +483,7 @@ class ChihirosLight(ChihirosDevice):
         self.auto = False
         self.levels = levels
         self.known = True
-        if any(levels):
+        if remember and any(levels):
             self.last_on = levels
         self.save()
         self.async_update_listeners()
@@ -480,7 +503,10 @@ class ChihirosLight(ChihirosDevice):
             await self._command(self._write(levels))
             return
         steps = max(1, min(int(transition / FADE_MIN_GAP), largest))
-        await self._command(self._write(_mix(start, levels, 1 / steps)))
+        await self._command(self._write(_mix(start, levels, 1 / steps), remember=False))
+        # The mix for turn_on is the target, never a dim step on the way (fading out keeps the old mix).
+        if any(levels):
+            self.last_on = tuple(max(0, min(100, round(v))) for v in levels[: self.channels])
         if steps > 1:
             self._fade = self.entry.async_create_background_task(
                 self.hass, self._run_fade(start, levels, steps, transition / steps), f"{DOMAIN} Übergang"
@@ -494,12 +520,12 @@ class ChihirosLight(ChihirosDevice):
             if step == last:
                 continue
             try:
-                await self._write(step)
+                await self._write(step, remember=False)
                 last = step
             except ChihirosUnavailable as err:
                 _LOGGER.debug("%s: Übergangsschritt %s/%s gescheitert: %s", self.name, i, steps, err)
         if last != target:
-            await self._safe(self._write(target))
+            await self._safe(self._write(target, remember=False))
 
     async def async_set_auto(self, on: bool) -> None:
         self._cancel_fade()
@@ -637,26 +663,53 @@ class ChihirosLight(ChihirosDevice):
         """Licht für die eingestellte Dauer hell; danach zurück zum vorherigen Zustand (auch Auto)."""
         restore = self._feed_restore or (self.auto, self.levels)
         self._cancel_fade()
-        await self._command(self._write(self._feed_levels(), keep_feeding=True))
+        await self._command(self._write(self._feed_levels(), keep_feeding=True, remember=False))
         self._feed_restore = restore
-        if self._feed_cancel:
-            self._feed_cancel()
         minutes = self.settings.feed_minutes
         self.feeding_until = dt_util.utcnow() + timedelta(minutes=minutes)
-        self._feed_cancel = async_call_later(self.hass, minutes * 60, self._feed_done)
+        self._arm_feed_end(minutes * 60)
         self.note(f"feeding light for {minutes} minutes")
+        self.save()  # with the way back, so a restart does not leave the lamp bright
         self.async_update_listeners()
 
     @callback
     def _feed_done(self, _now: datetime) -> None:
-        restore, self._feed_restore, self._feed_cancel = self._feed_restore, None, None
+        self._feed_cancel = None
         self.feeding_until = None
-        if restore is None:
+        if self._feed_restore is None:
+            return
+        self.save()
+        self._background(self._finish_feeding(), "Fütterung beenden")
+        self.async_update_listeners()
+
+    async def _finish_feeding(self) -> None:
+        """Back to the state before feeding; if the lamp is unreachable, try again until it worked."""
+        if (restore := self._feed_restore) is None:
             return
         was_auto, levels = restore
-        work = self.async_set_auto(True) if was_auto else self._write(levels)
-        self._background(self._safe(work), "Fütterung beenden")
+        try:
+            if was_auto:
+                await self.send([protocol.auto_mode(self.link.ids)])
+            else:
+                await self._write(levels, keep_feeding=True, remember=False)
+        except ChihirosUnavailable as err:
+            _LOGGER.debug("%s: feeding light not ended, trying again later: %s", self.name, err)
+            if self._feed_restore is restore:
+                self._arm_feed_end(CONTACT_RETRY)
+            self.async_update_listeners()
+            return
+        if self._feed_restore is not restore:
+            return  # another command took over meanwhile
+        self.auto, self.levels = was_auto, levels
+        self._end_feeding()
+        self.note("feeding light ended, back to " + ("the daily schedule" if was_auto else "the previous colour"))
+        self.save()
         self.async_update_listeners()
+
+    def _arm_feed_end(self, delay: float) -> None:
+        if self._feed_cancel:
+            self._feed_cancel()
+        self._feed_cancel = async_call_later(self.hass, delay, self._feed_done)
 
     def _end_feeding(self) -> None:
         """Ein anderer Befehl beendet das Fütterungslicht (kein Zurückspringen mehr)."""
@@ -709,7 +762,8 @@ class ChihirosLight(ChihirosDevice):
         elif self.auto and self.weekday_settings:
             await self.async_set_weekday_schedule(self.weekday_settings)
         elif not self.auto and self.known:
-            await self._command(self._write(self.levels))
+            feeding = self._feed_restore is not None
+            await self._command(self._write(self.levels, keep_feeding=feeding, remember=not feeding))
 
     @callback
     def _nightly(self, _now: datetime) -> None:
@@ -725,6 +779,10 @@ class ChihirosLight(ChihirosDevice):
 
     async def async_start(self) -> None:
         await super().async_start()
+        if self._feed_restore:
+            left = (self.feeding_until - dt_util.utcnow()).total_seconds() if self.feeding_until else 0
+            # Never Bluetooth during the start, never longer than a fresh feeding light (broken end time).
+            self._arm_feed_end(max(FIRST_CONTACT_DELAY, min(left, self.settings.feed_minutes * 60)))
         self._unsubs.append(async_track_time_change(self.hass, self._nightly, hour=3, minute=0, second=0))
         self._unsubs.append(async_track_time_change(self.hass, self._program_tick, second=5))
         self._unsubs.append(async_track_time_interval(self.hass, self._regular_contact, LIGHT_CONTACT))
