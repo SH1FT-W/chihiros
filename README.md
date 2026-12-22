@@ -155,7 +155,7 @@ data: {device_id: <dosing pump>, pump: 1, times: ["08:00", "20:00"], ml: 1.5}
 
 | Action | Target | Main fields |
 |:--|:--|:--|
-| `chihiros.set_channels` | light entity | `red`, `green`, `blue`, `white`, `warm` (0 to 100 %, missing ones stay), `transition` (s) |
+| `chihiros.set_channels` | light entity | `red`, `green`, `blue`, `white`, `warm` (0 to 100 %, at least one, missing ones stay), `transition` (s) |
 | `chihiros.set_auto_curve` | light entity | `points` (2 to 16 × `time` + channels), `activate` |
 | `chihiros.set_weekday_schedule` | light entity | `settings` (up to 7 × `weekdays`, `sunrise`, `sunset`, `ramp`, channels); lite controllers only one setting for every day |
 | `chihiros.dose` | `device_id`, `pump` | `ml` (empty = the set dose volume) |

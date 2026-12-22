@@ -264,6 +264,9 @@
     "unknown_channel": {
       "message": "此灯具没有通道 {channel}。可用通道：{channels}。"
     },
+    "no_channels": {
+      "message": "请至少指定一个通道。若不指定，灯具会退出日程并保持当前颜色。"
+    },
     "lite_every_day": {
       "message": "此控制器不支持按星期选择：请对每天使用同一设置。"
     }

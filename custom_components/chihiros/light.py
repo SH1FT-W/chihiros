@@ -135,6 +135,9 @@ class ChihirosLightEntity(ChihirosEntity, LightEntity):
 
     async def async_set_channels(self, transition: float | None = None, **channels: int) -> None:
         """Dienst chihiros.set_channels: Kanäle in %, fehlende bleiben."""
+        if not channels:
+            # Writing the current values would end auto mode and freeze the colour.
+            raise ServiceValidationError(translation_domain=DOMAIN, translation_key="no_channels")
         names = self.device.model.channel_names
         if unknown := set(channels) - set(names):
             raise ServiceValidationError(

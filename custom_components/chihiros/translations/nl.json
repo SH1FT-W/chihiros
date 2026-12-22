@@ -264,6 +264,9 @@
     "unknown_channel": {
       "message": "Deze lamp heeft geen kanaal {channel}. Beschikbaar: {channels}."
     },
+    "no_channels": {
+      "message": "Geef ten minste één kanaal op. Zonder kanaal zou de lamp haar dagschema verlaten en de huidige kleur vasthouden."
+    },
     "lite_every_day": {
       "message": "Deze controller heeft geen weekdagselectie: gebruik één instelling voor elke dag."
     }

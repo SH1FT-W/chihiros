@@ -167,3 +167,11 @@ async def test_slider_out_of_auto_dims_once(hass: HomeAssistant, light, devices:
     assert hass.states.get(f"number.{L}_grun").state == "10"  # schedule 20 %, dimmed to half
     await call(hass, "number", "set_value", {"entity_id": f"number.{L}_rot", "value": 80})
     assert levels(devices) == {0: 40, 1: 10, 2: 5}
+
+
+async def test_set_channels_needs_a_channel(hass: HomeAssistant, light, devices: FakeDevices):
+    await call(hass, "switch", "turn_on", {"entity_id": AUTO})
+    devices.clear()
+    with pytest.raises(ServiceValidationError, match=r"mindestens einen Kanal|at least one channel"):
+        await call(hass, DOMAIN, "set_channels", {"entity_id": LIGHT, "transition": 5})
+    assert devices.sent == [] and hass.states.get(AUTO).state == STATE_ON

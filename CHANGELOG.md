@@ -6,6 +6,7 @@
 - **Switching on brings back the right mix:** after `light.turn_off` with a transition, the next `light.turn_on` without values brought back the last barely lit step of the fade. After the feeding light it brought back the feeding brightness. Both now bring back the mix from before.
 - **Commands in auto mode start from the schedule:** brightness only, colour only and `chihiros.set_channels` changed the last manual mix instead of what the lamp shows right now, so the light jumped. They now start from the running daily schedule, like the channel sliders. A transition out of auto mode is now a transition instead of a jump.
 - **Sliders during acclimatization:** moving one channel slider in auto mode dimmed the other channels a second time.
+- **`chihiros.set_channels` without any channel** (for example only `transition`) is refused with a clear message. Before, it ended auto mode and froze the current colour.
 
 ## 26.12.4 – 20.12.2026
 

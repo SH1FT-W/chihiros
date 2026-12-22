@@ -264,6 +264,9 @@
     "unknown_channel": {
       "message": "Esta lámpara no tiene el canal {channel}. Disponibles: {channels}."
     },
+    "no_channels": {
+      "message": "Indica al menos un canal. Sin canal, la lámpara abandonaría su programa y mantendría el color actual."
+    },
     "lite_every_day": {
       "message": "Este controlador no permite elegir el día de la semana: usa un mismo ajuste para todos los días."
     }

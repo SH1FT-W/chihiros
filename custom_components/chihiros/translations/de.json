@@ -264,6 +264,9 @@
     "unknown_channel": {
       "message": "Diese Lampe hat keinen Kanal {channel}. Vorhanden: {channels}."
     },
+    "no_channels": {
+      "message": "Gib mindestens einen Kanal an. Ohne Kanal würde die Lampe ihren Tagesablauf verlassen und die aktuelle Farbe festhalten."
+    },
     "lite_every_day": {
       "message": "Dieser Controller kennt keine Wochentage: eine Einstellung für alle Tage verwenden."
     }

@@ -264,6 +264,9 @@
     "unknown_channel": {
       "message": "This lamp has no channel {channel}. Available: {channels}."
     },
+    "no_channels": {
+      "message": "Give at least one channel. Without one, the lamp would leave its schedule and keep the current color."
+    },
     "lite_every_day": {
       "message": "This controller has no weekday selection: use one setting for every day."
     }
